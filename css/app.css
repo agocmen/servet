@@ -116,6 +116,22 @@ label.check input { width: auto; }
 .table tr:last-child td { border-bottom: 0; }
 .table tfoot td { font-weight: 650; border-top: 1px solid var(--axis); }
 .tag { display: inline-block; font-size: 0.75rem; padding: 2px 8px; border-radius: 99px; background: var(--surface-2); color: var(--text-2); white-space: nowrap; }
+.row-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.table tr.bes-head td { border-bottom-color: transparent; }
+.table tr.fund-row td { padding-top: 6px; padding-bottom: 6px; font-size: 0.85rem; border-bottom: 1px dashed var(--grid); }
+.table tr.fund-row td:first-child { padding-left: 24px; position: relative; }
+.table tr.fund-row td:first-child::before { content: ""; position: absolute; left: 10px; top: 0; bottom: 0; border-left: 2px solid var(--grid); }
+.table tr.fund-row.excluded { opacity: 0.6; }
+.fund-code { font-weight: 600; font-variant-numeric: tabular-nums; }
+.tag-state { background: var(--accent); color: var(--accent-ink); }
+.fund-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
+.fund-list { display: grid; gap: 10px; }
+.fund-edit { border: 1px solid var(--border); border-radius: 10px; padding: 10px; background: var(--page); }
+.fund-edit input, .fund-edit select { background: var(--surface); }
+.fe-top { display: grid; grid-template-columns: 90px 1fr auto; gap: 8px; align-items: center; }
+.fe-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: 8px; margin-top: 8px; }
+.fe-grid label { font-size: 0.78rem; }
+.fe-value { margin-top: 6px; text-align: right; }
 .empty { padding: 28px; text-align: center; color: var(--muted); }
 
 .flags { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
@@ -209,6 +225,9 @@ body.masked .msg.assistant .md, body.masked .saved-item .md, body.masked #report
   .bar-row { grid-template-columns: 90px 1fr auto; }
   .tile .value { font-size: 1.25rem; }
   .table .hide-sm { display: none; }
+  .fe-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fe-top { grid-template-columns: 70px 1fr auto; }
+  dialog { max-height: calc(100dvh - 24px); }
   .sync-chip { bottom: calc(74px + env(safe-area-inset-bottom)); right: 12px; }
   .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
   .main { padding-top: calc(16px + env(safe-area-inset-top)); }
