@@ -50,7 +50,7 @@ Finansal Özet'teki 👁 butonu tüm ekranlardaki TL tutarlarını maskeler (yü
 |---|---|
 | Sunucu / veritabanı | Yok (0 TL) |
 | Barındırma | Yerel dosya veya ücretsiz statik barındırma |
-| AI | Yalnızca AI butonlarına bastığınızda, kendi Anthropic API anahtarınızla kullandığınız kadar |
+| AI | Yalnızca AI butonlarına bastığınızda, kendi Anthropic API anahtarınızla kullandığınız kadar. Anahtar girilmezse istem kopyalanıp Claude.ai'de (ücretsiz/Pro hesabınızla) kullanılır — API ücreti yok |
 
 Tüm finansal hesaplamalar (kâr/zarar, dağılım, reel getiri, hedef süresi, gerekli aylık yatırım, sağlık kontrolü, raporlar) **AI olmadan**, tarayıcıda deterministik formüllerle yapılır.
 
