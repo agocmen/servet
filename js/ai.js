@@ -176,6 +176,19 @@ Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kul
     return `<portfoy_verisi>\n${JSON.stringify(buildContext(), null, 1)}\n</portfoy_verisi>`;
   }
 
+  /* API anahtarı olmadan kullanım: claude.ai'de yeni sohbete yapıştırılacak tek parça istem
+     (sistem talimatları + güncel portföy verisi + görev). Her seferinde tam bağlam içerir. */
+  const CLAUDE_WEB_URL = "https://claude.ai/new";
+  function manualPrompt(userText, { web = false } = {}) {
+    return [
+      "Aşağıdaki talimatlara uyarak kişisel servet danışmanım olarak yanıt ver. Portföy verisi uygulamamın hesapladığı güncel değerlerdir.",
+      `<talimatlar>\n${SYSTEM}\n</talimatlar>`,
+      contextMessage(),
+      web ? "Not: Bu görev güncel piyasa verisi gerektiriyor; web aramasını kullan, kaynak ve tarih belirt." : "",
+      `<gorev>\n${userText}\n</gorev>`,
+    ].filter(Boolean).join("\n\n");
+  }
+
   /* Tek bir AI çağrısı (akışlı). onText: metin parçacıkları için geri çağırma. */
   async function run(messages, { web = false, onText, signal } = {}) {
     const client = await getClient();
@@ -245,7 +258,7 @@ Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kul
     report: (periodLabel, reportText) => ({ title: `${periodLabel} rapor yorumu`, prompt: `Aşağıdaki ${periodLabel.toLowerCase()} raporumu yorumla: öne çıkanlar, dikkat edilmesi gerekenler ve bir sonraki dönem için 2–3 somut aksiyon önerisi. Kısa tut.\n\n${reportText}` }),
   };
 
-  return { run, contextMessage, buildContext, TASKS };
+  return { run, contextMessage, buildContext, manualPrompt, CLAUDE_WEB_URL, TASKS };
 })();
 
 /* Minimal ve güvenli markdown → HTML (önce HTML kaçışı yapılır) */
