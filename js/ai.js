@@ -36,6 +36,11 @@ BES (bireysel emeklilik) kuralları:
 - Otomatik katılımda (OKS) başlangıç fonundan çıkış ve fon değiştirme koşulları farklı olabilir; kullanıcıyı kurumuyla teyit etmeye yönlendir.
 - Belirli bir fon kodu önerirsen yalnızca o kurumun sunduğu fonlardan öner ve güncel fon listesinden/getirilerinden (TEFAS, kurum sitesi) doğrulanması gerektiğini belirt. Emin değilsen kategori düzeyinde öner.
 
+Birikimli hayat sigortası kuralları ("sigorta" alanı):
+- Bu poliçeler hayat teminatı + döviz bazlı birikimdir; prim ödemeleri gelir vergisi matrahından indirilebilir (kullanıcı bunu ikincil görüyor).
+- Değerlendirirken ima edilen yıllık döviz getirisini (ima_edilen_yillik_getiri_doviz_yuzde) güncel döviz alternatifleriyle (ör. döviz mevduatı, ABD hazine bonosu, döviz fonları) ve döviz enflasyonuyla karşılaştır; hayat teminatının ve vergi avantajının değerini ayrıca belirt.
+- Erken çıkış (iştira), prim ödemesiz hale getirme (paid-up) ve devam etme seçeneklerini maliyet/kayıp açısından karşılaştır; poliçe koşulları şirkete göre değiştiği için kesin rakamları şirketten teyit etmesini söyle. İptal önerisini aceleyle yapma.
+
 Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kullan. Somut sayılar ver (TL ve portföy yüzdesi). Gereksiz uzatma.`;
 
   /* BES hesabının fon kırılımı */
@@ -63,6 +68,31 @@ Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kul
     };
   }
 
+  /* Birikimli hayat sigortası poliçesinin hesaplanmış özeti */
+  function policyContext(a, anon) {
+    const p = Calc.policy(a), r2 = (v) => +(+v).toFixed(2);
+    return {
+      sirket: anon ? undefined : a.insurer || undefined,
+      para_birimi: p.cur, guncel_kur_tl: p.rate || "girilmedi",
+      baslangic_tarihi: a.startDate, vade_yil: Number(a.termYears), vade_tarihi: p.maturityDate ? p.maturityDate.toISOString().slice(0, 10) : undefined,
+      aylik_prim: r2(p.P), odenen_prim_sayisi: p.paid, kalan_prim_sayisi: p.remaining,
+      odenen_toplam_doviz: r2(p.paidFx), toplam_prim_doviz: r2(p.totalFx),
+      vade_sonu_ek_odeme_yuzde: Number(a.bonusPct) || 0, vadede_alinacak_doviz: r2(p.maturityFx),
+      ima_edilen_yillik_getiri_doviz_yuzde: r2(p.irr * 100),
+      urun: a.product || undefined,
+      police_yili: p.policyYear,
+      erken_cikis_kesinti_tablosu_yuzde: p.schedule.length ? p.schedule : "girilmedi",
+      guncel_cikis_kesintisi_yuzde: p.deductionPct ?? "bilinmiyor",
+      kesintinin_dusecegi_tarih: p.nextDrop ? { tarih: p.nextDrop.date.toISOString().slice(0, 10), yeni_kesinti_yuzde: p.nextDrop.pct } : undefined,
+      erken_cikis_degeri_doviz: p.surrender != null ? +p.surrender.toFixed(2) : "bilinmiyor",
+      erken_cikis_degeri_kaynagi: Number(a.surrenderValue) > 0 ? "şirketin bildirdiği" : p.schedule.length ? "kesinti tablosundan hesaplandı (ödenen prim × (1 − kesinti))" : undefined,
+      istira_tarihi: a.surrenderDate || undefined,
+      portfoy_degerleme_esasi: { paid: "ödenen primler", surrender: "şirketin bildirdiği iştira", schedule: "kesinti tablosuna göre çıkış değeri" }[p.basis],
+      not: anon ? undefined : a.note || undefined,
+      odenen_toplam_tl: Number(a.paidTry) > 0 ? Math.round(a.paidTry) : "girilmedi",
+    };
+  }
+
   /* Portföy bağlamı: AI'a gönderilen tek veri paketi */
   function buildContext() {
     const d = Store.data, s = Calc.summary(d.assets), st = d.settings;
@@ -80,6 +110,7 @@ Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kul
         kar_zarar_yuzde: c > 0 && !(Calc.isBes(a) && !(Number(a.contribution) > 0)) ? +(((v - c) / c) * 100).toFixed(1) : null,
         ...(anon || !a.note ? {} : { not: a.note }),
         ...(Calc.isBes(a) ? { bes: besContext(a, anon) } : {}),
+        ...(Calc.isPolicy(a) ? { sigorta: policyContext(a, anon) } : {}),
       }));
     const allocation = Object.entries(s.byType).sort((a, b) => b[1] - a[1])
       .map(([k, v]) => ({ tur: T[k]?.label || k, deger_tl: Math.round(v), pay: +((v / (s.total || 1)) * 100).toFixed(1) }));
@@ -166,6 +197,10 @@ Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kul
     besAccount: (name) => ({
       title: `BES analizi: ${name}`, web: true,
       prompt: `Yalnızca "${name}" BES hesabımı fon bazında analiz et: mevcut fon ve kategori dağılımı, risk profilime/yaşıma/ufkuma uygunluğu, reel getiri beklentisi. Web'den bu fonların ve kurumun alternatif fonlarının son 1 yıl / 3 yıl getirilerini bul (TEFAS, kurum sitesi; kaynak ve tarih belirt). Serbest hesap için önerilen hedef dağılımı tablo halinde ver (fon/kategori, mevcut %, önerilen %, gerekçe) ve devlet katkısı hesabını ayrıca değerlendir.`,
+    }),
+    policy: (name) => ({
+      title: `Sigorta değerlendirmesi: ${name}`, web: true,
+      prompt: `"${name}" birikimli hayat sigortası poliçemi değerlendir: ima edilen yıllık döviz getirisini güncel döviz alternatifleriyle (web'den güncel oranlar; kaynak ve tarih belirt) ve döviz enflasyonuyla karşılaştır; hayat teminatı ve vergi avantajını hesaba kat. Devam etmek, prim ödemesiz hale getirmek ve erken çıkış (iştira) seçeneklerini artı/eksileriyle karşılaştır ve portföyümdeki yerini (döviz payı, likidite) yorumla.`,
     }),
     opportunity: (idea) => ({ title: "Fırsat analizi: " + idea.slice(0, 60), prompt: `Şu yatırım fikrini/fırsatını değerlendir: "${idea}".\nAlternatifleriyle karşılaştır (getiri potansiyeli, risk, likidite, maliyet/vergi, enflasyona karşı koruma), mevcut portföyümle uyumunu ve portföyde ne kadar pay mantıklı olabileceğini değerlendir. Sonunda net bir "uyum puanı (1–10)" ve gerekçesini ver.` }),
     report: (periodLabel, reportText) => ({ title: `${periodLabel} rapor yorumu`, prompt: `Aşağıdaki ${periodLabel.toLowerCase()} raporumu yorumla: öne çıkanlar, dikkat edilmesi gerekenler ve bir sonraki dönem için 2–3 somut aksiyon önerisi. Kısa tut.\n\n${reportText}` }),
