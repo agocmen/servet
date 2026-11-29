@@ -1,0 +1,180 @@
+/* Deterministik finansal hesaplamalar. AI burada kullanılmaz. */
+const Calc = (() => {
+  const T = () => Store.ASSET_TYPES;
+
+  const value = (a) => (Number(a.quantity) || 0) * (Number(a.unitPrice) || 0);
+  const cost = (a) => (Number(a.quantity) || 0) * (Number(a.unitCost) || 0);
+
+  function summary(assets) {
+    let total = 0, totalCost = 0;
+    const byType = {};
+    for (const a of assets) {
+      const v = value(a), c = cost(a);
+      total += v; totalCost += c;
+      byType[a.type] = (byType[a.type] || 0) + v;
+    }
+    const pl = total - totalCost;
+    return { total, cost: totalCost, pl, plPct: totalCost > 0 ? pl / totalCost : 0, byType };
+  }
+
+  /* Fisher denklemi: reel getiri */
+  const realRate = (nominal, inflation) => (1 + nominal) / (1 + inflation) - 1;
+  const monthlyRate = (annual) => Math.pow(1 + annual, 1 / 12) - 1;
+
+  /* Gelecek değer: başlangıç + aylık düzenli katkı (ay sonu) */
+  function fv(pv, pmt, rm, n) {
+    if (n <= 0) return pv;
+    if (Math.abs(rm) < 1e-12) return pv + pmt * n;
+    const g = Math.pow(1 + rm, n);
+    return pv * g + pmt * (g - 1) / rm;
+  }
+
+  /* Hedefe kaç ayda ulaşılır? Ulaşılamıyorsa Infinity */
+  function monthsToTarget(pv, pmt, rm, target) {
+    if (pv >= target) return 0;
+    if (Math.abs(rm) < 1e-12) return pmt > 0 ? Math.ceil((target - pv) / pmt) : Infinity;
+    const num = target * rm + pmt, den = pv * rm + pmt;
+    if (num <= 0 || den <= 0 || num / den <= 0) return Infinity;
+    const n = Math.log(num / den) / Math.log(1 + rm);
+    return n > 0 && isFinite(n) ? Math.ceil(n) : Infinity;
+  }
+
+  /* Belirli sürede hedefe ulaşmak için gereken aylık katkı */
+  function requiredMonthly(pv, target, rm, n) {
+    if (n <= 0) return Infinity;
+    const g = Math.pow(1 + rm, n);
+    const gap = target - pv * g;
+    if (gap <= 0) return 0;
+    if (Math.abs(rm) < 1e-12) return gap / n;
+    return gap * rm / (g - 1);
+  }
+
+  function monthsBetween(from, to) {
+    const a = new Date(from), b = new Date(to);
+    return (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()) + (b.getDate() >= a.getDate() ? 0 : -1);
+  }
+
+  /* Hedef analizi — tüm tutarlar bugünün parasıyla (reel) */
+  function goal(g, portfolioTotal, inflationPct) {
+    const infl = (Number(inflationPct) || 0) / 100;
+    const nominal = (Number(g.expectedReturn) || 0) / 100;
+    const real = realRate(nominal, infl);
+    const rm = monthlyRate(real);
+    const target = g.kind === "savings"
+      ? Number(g.target) || 0
+      : (Number(g.annualExpense) || 0) / ((Number(g.swr) || 4) / 100);
+    const current = g.useWholePortfolio ? portfolioTotal : Number(g.currentAmount) || 0;
+    const monthly = Number(g.monthly) || 0;
+    const months = monthsToTarget(current, monthly, rm, target);
+    const out = {
+      target, current, monthly, real, progress: target > 0 ? Math.min(current / target, 1) : 0,
+      monthsToTarget: months,
+      reachDate: isFinite(months) ? addMonths(new Date(), months) : null,
+    };
+    if (g.targetDate) {
+      const n = Math.max(monthsBetween(new Date(), g.targetDate), 0);
+      out.monthsLeft = n;
+      out.requiredMonthly = requiredMonthly(current, target, rm, n);
+      out.projectedAtDate = fv(current, monthly, rm, n);
+      out.nominalTargetAtDate = target * Math.pow(1 + infl, n / 12);
+      out.onTrack = out.projectedAtDate >= target;
+    }
+    return out;
+  }
+
+  function addMonths(d, m) { const x = new Date(d); x.setMonth(x.getMonth() + m); return x; }
+
+  /* Kural tabanlı portföy sağlık kontrolü */
+  const RISK_LIMITS = { muhafazakar: 0.15, dengeli: 0.40, agresif: 0.70 };
+
+  function healthFlags(assets, s, settings) {
+    const flags = [];
+    if (!assets.length || s.total <= 0) return [{ level: "warn", text: "Henüz varlık eklenmedi." }];
+    const w = (type) => (s.byType[type] || 0) / s.total;
+    const types = T();
+
+    const largest = assets.reduce((m, a) => (value(a) > value(m) ? a : m), assets[0]);
+    const lw = value(largest) / s.total;
+    if (lw > 0.5) flags.push({ level: "crit", text: `Tek varlıkta yüksek yoğunlaşma: “${largest.name}” portföyün %${pct0(lw)}'i.` });
+    else if (lw > 0.35) flags.push({ level: "warn", text: `“${largest.name}” portföyün %${pct0(lw)}'i; tek varlık yoğunlaşmasına dikkat.` });
+
+    const typeCount = Object.values(s.byType).filter((v) => v > 0).length;
+    if (typeCount < 3) flags.push({ level: "warn", text: `Yalnızca ${typeCount} varlık sınıfı var; çeşitlendirme düşük.` });
+
+    const highRisk = assets.filter((a) => types[a.type]?.risk >= 3).reduce((t, a) => t + value(a), 0) / s.total;
+    const limit = RISK_LIMITS[settings.riskProfile] ?? 0.4;
+    if (highRisk > limit) flags.push({ level: highRisk > limit * 1.5 ? "crit" : "warn", text: `Yüksek riskli varlık payı %${pct0(highRisk)}; risk profiliniz için önerilen üst sınır ~%${pct0(limit)}.` });
+    else flags.push({ level: "ok", text: `Yüksek riskli varlık payı %${pct0(highRisk)}, risk profilinizle uyumlu.` });
+
+    const hedge = assets.filter((a) => types[a.type]?.hedge).reduce((t, a) => t + value(a), 0) / s.total;
+    if (settings.inflation >= 15 && hedge < 0.3) flags.push({ level: "warn", text: `Enflasyona karşı korumalı varlık (altın, döviz, hisse, gayrimenkul vb.) payı %${pct0(hedge)}; reel değer kaybı riski.` });
+
+    if (w("nakit") > 0.15 && settings.inflation > 5) flags.push({ level: "warn", text: `Getirisiz nakit payı %${pct0(w("nakit"))}; %${settings.inflation} enflasyonda reel olarak eriyor.` });
+
+    if (settings.monthlyExpense > 0) {
+      const liquid = (s.byType.nakit || 0) + (s.byType.mevduat || 0);
+      const m = liquid / settings.monthlyExpense;
+      if (m < 3) flags.push({ level: "crit", text: `Acil durum fonu ${m.toFixed(1)} aylık harcama; en az 3–6 ay önerilir.` });
+      else if (m < 6) flags.push({ level: "warn", text: `Acil durum fonu ${m.toFixed(1)} aylık harcama; 6 aya tamamlamayı düşünün.` });
+      else flags.push({ level: "ok", text: `Acil durum fonu ${m.toFixed(1)} aylık harcamayı karşılıyor.` });
+    }
+
+    const stale = assets.filter((a) => Date.now() - new Date(a.updatedAt).getTime() > 30 * 864e5);
+    if (stale.length) flags.push({ level: "warn", text: `${stale.length} varlığın fiyatı 30 günden uzun süredir güncellenmedi.` });
+
+    return flags;
+  }
+
+  /* Dönemsel performans: bugün ile N gün önceki (veya ilk) anlık görüntü arasındaki fark */
+  function period(snapshots, days, current, inflationPct) {
+    if (!snapshots.length) return null;
+    const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - days);
+    const cut = cutoff.toLocaleDateString("sv-SE");
+    const past = [...snapshots].reverse().find((s) => s.date <= cut) || snapshots[0];
+    const elapsedDays = Math.max((Date.now() - new Date(past.date).getTime()) / 864e5, 0);
+    const change = current.total - past.total;
+    const nominal = past.total > 0 ? change / past.total : 0;
+    const inflFactor = Math.pow(1 + (Number(inflationPct) || 0) / 100, elapsedDays / 365);
+    const real = (1 + nominal) / inflFactor - 1;
+    // Yatırılan sermaye değişimini (maliyet artışı) piyasa etkisinden ayır
+    const costChange = current.cost - (past.cost || 0);
+    const market = change - costChange;
+    return { from: past.date, elapsedDays: Math.round(elapsedDays), change, nominal, real, costChange, market, past };
+  }
+
+  const pct0 = (x) => Math.round(x * 100);
+
+  return { value, cost, summary, realRate, monthlyRate, fv, monthsToTarget, requiredMonthly, goal, healthFlags, period };
+})();
+
+/* Biçimlendirme yardımcıları */
+const Fmt = (() => {
+  const tl = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 });
+  const tl2 = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 2 });
+  const num = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 6 });
+  const compact = new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 });
+  // Gizlilik modu: tutarlar ekranda maskelenir (yüzdeler görünür kalır). Cihaz başına hatırlanır.
+  let masked = false;
+  try { masked = localStorage.getItem("pawm.mask") === "1"; } catch (_) {}
+  const M = "₺ ••••";
+  return {
+    get masked() { return masked; },
+    setMasked(v) { masked = !!v; try { localStorage.setItem("pawm.mask", masked ? "1" : "0"); } catch (_) {} },
+    /* AI'a veya panoya giden metinler maskelenmemeli */
+    unmasked(fn) { const prev = masked; masked = false; try { return fn(); } finally { masked = prev; } },
+    tl: (v) => (masked ? M : isFinite(v) ? tl.format(v) : "—"),
+    tl2: (v) => (masked ? M : isFinite(v) ? tl2.format(v) : "—"),
+    num: (v) => (masked ? "•••" : num.format(v || 0)),
+    compact: (v) => (masked ? "•••" : compact.format(v || 0)),
+    pct: (v, d = 1) => (isFinite(v) ? (v >= 0 ? "+" : "") + "%" + (v * 100).toFixed(d).replace(".", ",") : "—").replace("+%-", "-%").replace("%-", "-%"),
+    pctPlain: (v, d = 1) => "%" + (v * 100).toFixed(d).replace(".", ","),
+    date: (d) => new Date(d).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" }),
+    months: (m) => {
+      if (!isFinite(m)) return "Ulaşılamıyor";
+      if (m === 0) return "Ulaşıldı";
+      const y = Math.floor(m / 12), r = m % 12;
+      return [y ? `${y} yıl` : "", r ? `${r} ay` : ""].filter(Boolean).join(" ");
+    },
+    cls: (v) => (v > 0 ? "pos" : v < 0 ? "neg" : ""),
+  };
+})();
