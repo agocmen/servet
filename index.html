@@ -92,6 +92,7 @@
             <button class="btn" data-ai="risk">Risk değerlendirmesi</button>
             <button class="btn" data-ai="strategy">Finansal özgürlük stratejisi</button>
             <button class="btn" data-ai="rebalance">Dengeleme önerisi</button>
+            <button class="btn" data-ai="bes">BES fon dağılımı önerisi</button>
           </div>
         </div>
         <div class="card">
@@ -191,7 +192,8 @@
           <p class="muted small">Bu cihazda her zaman yerel bir kopya tutulur (çevrimdışı çalışma için). Drive bağlı değilse veriler yalnızca bu tarayıcıdadır; düzenli yedek alın.</p>
           <div class="chips">
             <button class="btn" id="btn-export">Yedeği indir (JSON)</button>
-            <label class="btn">Yedekten yükle<input type="file" id="file-import" accept="application/json" hidden></label>
+            <label class="btn">Dosyadan varlık ekle<input type="file" id="file-merge" accept="application/json,.json" hidden></label>
+            <label class="btn">Yedekten yükle (tümünü değiştir)<input type="file" id="file-import" accept="application/json" hidden></label>
             <button class="btn danger" id="btn-reset">Tüm verileri sil</button>
           </div>
         </div>
