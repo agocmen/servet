@@ -90,6 +90,7 @@ const Calc = (() => {
           out.push({ value: fundValue(f), risk: c.risk, hedge: c.hedge });
         }
       } else if (isPolicy(a)) out.push({ value: value(a), risk: 1, hedge: (a.currency || "USD") !== "TRY" });
+      else if (a.type === "fon" && F[a.category]) out.push({ value: value(a), risk: F[a.category].risk, hedge: F[a.category].hedge });
       else out.push({ value: value(a), risk: T[a.type]?.risk ?? 2, hedge: !!T[a.type]?.hedge });
     }
     return out;
@@ -144,19 +145,24 @@ const Calc = (() => {
     return (b.getFullYear() - a.getFullYear()) * 12 + (b.getMonth() - a.getMonth()) + (b.getDate() >= a.getDate() ? 0 : -1);
   }
 
-  /* Hedef analizi — tüm tutarlar bugünün parasıyla (reel) */
+  /* Hedef analizi — tüm tutarlar hedefin para biriminde (TRY/USD/EUR) ve bugünün parasıyla (reel).
+     Döviz hedefinde: tutarlar o dövizde, enflasyon o dövizin enflasyonu (g.fxInflation, varsayılan %2,5),
+     getiri o dövizdeki beklenen getiri; "tüm portföy" seçiliyse portföy TCMB kuruyla çevrilir. */
   function goal(g, portfolioTotal, inflationPct) {
-    const infl = (Number(inflationPct) || 0) / 100;
+    const cur = g.currency || "TRY";
+    const rate = cur === "TRY" ? 1 : Rates.rate(cur);
+    const infl = (cur === "TRY" ? Number(inflationPct) || 0 : g.fxInflation != null && g.fxInflation !== "" ? Number(g.fxInflation) : 2.5) / 100;
     const nominal = (Number(g.expectedReturn) || 0) / 100;
     const real = realRate(nominal, infl);
     const rm = monthlyRate(real);
     const target = g.kind === "savings"
       ? Number(g.target) || 0
       : (Number(g.annualExpense) || 0) / ((Number(g.swr) || 4) / 100);
-    const current = g.useWholePortfolio ? portfolioTotal : Number(g.currentAmount) || 0;
+    const current = g.useWholePortfolio ? (rate > 0 ? portfolioTotal / rate : 0) : Number(g.currentAmount) || 0;
     const monthly = Number(g.monthly) || 0;
     const months = monthsToTarget(current, monthly, rm, target);
     const out = {
+      cur, rate, infl, noRate: cur !== "TRY" && !(rate > 0),
       target, current, monthly, real, progress: target > 0 ? Math.min(current / target, 1) : 0,
       monthsToTarget: months,
       reachDate: isFinite(months) ? addMonths(new Date(), months) : null,
@@ -294,6 +300,8 @@ const Fmt = (() => {
     /* TL tutarı seçili para biriminde göster */
     tl: (v) => (masked ? mask() : isFinite(v) ? money(active(), 0).format(conv(v)) : "—"),
     tl2: (v) => (masked ? mask() : isFinite(v) ? money(active(), 2).format(conv(v)) : "—"),
+    /* Belirli bir para birimindeki tutarı (çevirmeden) göster — ör. USD hedefi */
+    inCcy: (v, cur = "TRY") => (masked ? `${SYMBOL[cur] || cur} ••••` : isFinite(v) ? money(SYMBOL[cur] ? cur : "TRY", 0).format(v) : "—"),
     /* Zaten seçili para birimine çevrilmiş tutarı biçimlendir (grafikler) */
     money: (v) => (masked ? mask() : isFinite(v) ? money(active(), 0).format(v) : "—"),
     /* Her zaman TL (girdi alanları, kur gösterimi) */
