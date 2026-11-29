@@ -150,24 +150,31 @@ const Store = (() => {
     save();
   }
 
-  /* Mevcut verilere dokunmadan dosyadan varlık ekler (aynı id veya aynı ad+tür varsa atlar). */
-  function mergeAssets(text) {
+  /* Dosyadan varlık ekler; mevcut verileri silmez.
+     Aynı ad+tür (veya id) varsa: overwrite=false → "duplicates" listesinde döner; overwrite=true → dosyadaki değerlerle günceller (id korunur).
+     Bu sürümün tanımadığı türler "unsupported" olarak döner (genellikle sayfa eski sürümle önbellekte kalmıştır). */
+  function mergeAssets(text, { overwrite = false } = {}) {
     const parsed = JSON.parse(text);
     const incoming = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.assets) ? parsed.assets : null;
     if (!incoming) throw new Error("Dosyada varlık listesi bulunamadı");
     const key = (a) => `${a.type}|${String(a.name || "").trim().toLocaleLowerCase("tr")}`;
-    const ids = new Set(data.assets.map((a) => a.id)), keys = new Set(data.assets.map(key));
     const now = new Date().toISOString();
-    const added = [], skipped = [];
+    const added = [], updated = [], duplicates = [], unsupported = [];
     for (const a of incoming) {
-      if (!a || !a.type || !a.name || !ASSET_TYPES[a.type]) { skipped.push(a && a.name || "?"); continue; }
-      if ((a.id && ids.has(a.id)) || keys.has(key(a))) { skipped.push(a.name); continue; }
-      const item = { ...a, id: a.id || uid(), createdAt: a.createdAt || now, updatedAt: now };
-      if (Array.isArray(item.funds)) item.funds = item.funds.map((f) => ({ ...f, id: f.id || uid() }));
-      data.assets.push(item); ids.add(item.id); keys.add(key(item)); added.push(item.name);
+      if (!a || !a.name) continue;
+      if (!a.type || !ASSET_TYPES[a.type]) { unsupported.push(`${a.name} (${a.type || "tür yok"})`); continue; }
+      const i = data.assets.findIndex((x) => (a.id && x.id === a.id) || key(x) === key(a));
+      const withFundIds = (item) => (Array.isArray(item.funds) ? { ...item, funds: item.funds.map((f) => ({ ...f, id: f.id || uid() })) } : item);
+      if (i >= 0) {
+        if (!overwrite) { duplicates.push(a.name); continue; }
+        data.assets[i] = withFundIds({ ...a, id: data.assets[i].id, createdAt: data.assets[i].createdAt, updatedAt: now });
+        updated.push(a.name); continue;
+      }
+      data.assets.push(withFundIds({ ...a, id: a.id || uid(), createdAt: a.createdAt || now, updatedAt: now }));
+      added.push(a.name);
     }
-    if (added.length) save();
-    return { added, skipped };
+    if (added.length || updated.length) save();
+    return { added, updated, duplicates, unsupported };
   }
 
   function reset() { data = defaults(); save(); }
