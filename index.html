@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fcfcfb">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1a1a19">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Servetim">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <title>Servet Yöneticim</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="app">
+    <nav class="nav" aria-label="Ana menü">
+      <div class="brand">◆ <span>Servet Yöneticim</span></div>
+      <button class="nav-btn active" data-view="dashboard"><span class="ico">▦</span><span>Özet</span></button>
+      <button class="nav-btn" data-view="assets"><span class="ico">≡</span><span>Varlıklar</span></button>
+      <button class="nav-btn" data-view="goals"><span class="ico">◎</span><span>Hedefler</span></button>
+      <button class="nav-btn" data-view="ai"><span class="ico">✦</span><span>AI Danışman</span></button>
+      <button class="nav-btn" data-view="reports"><span class="ico">▤</span><span>Raporlar</span></button>
+      <button class="nav-btn" data-view="settings"><span class="ico">⚙</span><span>Ayarlar</span></button>
+    </nav>
+
+    <main class="main">
+      <!-- DASHBOARD -->
+      <section id="view-dashboard" class="view active">
+        <header class="view-head">
+          <h1>Finansal Özet</h1>
+          <div class="head-actions">
+            <span class="muted small" id="dash-date"></span>
+            <button class="btn icon-btn" id="btn-mask" type="button" aria-pressed="false" title="Tutarları gizle / göster"></button>
+          </div>
+        </header>
+        <div class="tiles" id="dash-tiles"></div>
+        <div class="grid-2">
+          <div class="card">
+            <h2>Varlık Dağılımı</h2>
+            <div id="dash-alloc"></div>
+          </div>
+          <div class="card">
+            <h2>Tarihsel Performans</h2>
+            <div id="dash-history"></div>
+          </div>
+        </div>
+        <div class="grid-2">
+          <div class="card">
+            <h2>Hedefler</h2>
+            <div id="dash-goals"></div>
+          </div>
+          <div class="card">
+            <h2>Portföy Sağlık Kontrolü</h2>
+            <p class="muted small">Kural tabanlı, AI kullanmadan hesaplanır.</p>
+            <ul class="flags" id="dash-flags"></ul>
+            <div id="dash-ai"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ASSETS -->
+      <section id="view-assets" class="view">
+        <header class="view-head"><h1>Varlıklar</h1><button class="btn primary" id="btn-add-asset">+ Varlık Ekle</button></header>
+        <div class="card">
+          <div class="toolbar">
+            <select id="asset-filter" aria-label="Tür filtresi"></select>
+            <span class="muted small">Tüm tutarlar TL cinsindendir. Döviz/altın gibi varlıklar için güncel TL fiyatını girin.</span>
+          </div>
+          <div class="table-wrap"><table class="table" id="asset-table"></table></div>
+        </div>
+      </section>
+
+      <!-- GOALS -->
+      <section id="view-goals" class="view">
+        <header class="view-head"><h1>Finansal Hedefler</h1><button class="btn primary" id="btn-add-goal">+ Hedef Ekle</button></header>
+        <p class="muted small">Tüm projeksiyonlar <b>reel getiri</b> (enflasyondan arındırılmış) ile ve <b>bugünün parasıyla</b> hesaplanır. Getiri garantisi yoktur; sonuçlar varsayımlara bağlıdır.</p>
+        <div id="goal-list" class="goal-list"></div>
+      </section>
+
+      <!-- AI -->
+      <section id="view-ai" class="view">
+        <header class="view-head"><h1>AI Servet Danışmanı</h1></header>
+        <div class="notice">AI önerileri bilgilendirme amaçlıdır, yatırım tavsiyesi ve getiri garantisi değildir. Son karar her zaman sizindir; uygulama alım-satım yapmaz.</div>
+        <div class="card">
+          <h2>Hızlı Analizler</h2>
+          <div class="chips">
+            <button class="btn" data-ai="analysis">Portföyümü analiz et</button>
+            <button class="btn" data-ai="risk">Risk değerlendirmesi</button>
+            <button class="btn" data-ai="strategy">Finansal özgürlük stratejisi</button>
+            <button class="btn" data-ai="rebalance">Dengeleme önerisi</button>
+          </div>
+        </div>
+        <div class="card">
+          <h2>Fırsat Analizi</h2>
+          <form id="opp-form" class="row-form">
+            <input id="opp-input" placeholder="Örn: Altın fonu mu, ABD teknoloji ETF'i mi? / Yüksek faizli mevduat" required>
+            <label class="check"><input type="checkbox" id="opp-web" checked> Web'de araştır</label>
+            <button class="btn primary" type="submit">Değerlendir</button>
+          </form>
+        </div>
+        <div class="card chat">
+          <div class="chat-head"><h2>Danışmanla Konuş</h2><button class="btn ghost small" id="chat-clear">Sohbeti temizle</button></div>
+          <div id="chat-log" class="chat-log"></div>
+          <form id="chat-form" class="row-form">
+            <input id="chat-input" placeholder="Sorunuzu yazın…" required autocomplete="off">
+            <button class="btn primary" type="submit" id="chat-send">Gönder</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- REPORTS -->
+      <section id="view-reports" class="view">
+        <header class="view-head"><h1>Raporlar</h1></header>
+        <div class="card">
+          <div class="toolbar">
+            <div class="seg" id="report-period">
+              <button data-p="1" class="active">Günlük</button>
+              <button data-p="7">Haftalık</button>
+              <button data-p="30">Aylık</button>
+            </div>
+            <span class="spacer"></span>
+            <button class="btn" id="report-ai">✦ AI yorumu ekle</button>
+            <button class="btn" id="report-copy">Kopyala</button>
+            <button class="btn" id="report-print">Yazdır / PDF</button>
+          </div>
+          <div id="report-body" class="report"></div>
+          <div id="report-ai-out" class="md"></div>
+        </div>
+        <div class="card">
+          <h2>Kayıtlı AI Analizleri</h2>
+          <div id="saved-reports"></div>
+        </div>
+      </section>
+
+      <!-- SETTINGS -->
+      <section id="view-settings" class="view">
+        <header class="view-head"><h1>Ayarlar</h1></header>
+        <form id="settings-form" class="card form-grid">
+          <h2 class="full">Finansal Varsayımlar</h2>
+          <label>Yıllık enflasyon beklentisi (%)<input type="number" step="0.1" name="inflation" required></label>
+          <label>Risk profili
+            <select name="riskProfile">
+              <option value="muhafazakar">Muhafazakâr</option>
+              <option value="dengeli">Dengeli</option>
+              <option value="agresif">Agresif</option>
+            </select>
+          </label>
+          <label>Aylık harcama (TL)<input type="number" step="1" name="monthlyExpense"></label>
+          <label>Aylık yatırım kapasitesi (TL)<input type="number" step="1" name="monthlySaving"></label>
+          <label>Yaş<input type="number" step="1" name="age"></label>
+          <label>Yatırım ufku (yıl)<input type="number" step="1" name="horizon"></label>
+
+          <h2 class="full">AI Ayarları</h2>
+          <label class="full">Anthropic API anahtarı
+            <input type="password" name="apiKey" placeholder="sk-ant-…" autocomplete="off">
+            <span class="muted small">Anahtar yalnızca bu tarayıcıda saklanır ve doğrudan Anthropic API'sine gönderilir. Yedek dosyasına dahil edilmez.</span>
+          </label>
+          <label>Model
+            <select name="model">
+              <option value="claude-opus-5-5">Claude Opus 5.5 (en iyi analiz)</option>
+              <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (dengeli maliyet)</option>
+              <option value="claude-haiku-5-5">Claude Haiku 5.5 (en düşük maliyet)</option>
+            </select>
+          </label>
+          <label class="check"><input type="checkbox" name="rememberKey"> Anahtarı bu cihazda hatırla</label>
+          <label class="check full"><input type="checkbox" name="anonymize"> AI'a gönderirken varlık isimlerini gizle (yalnızca tür ve tutar gönderilir)</label>
+          <div class="full actions"><button class="btn primary" type="submit">Kaydet</button><span id="settings-saved" class="muted small"></span></div>
+        </form>
+
+        <div class="card" id="drive-card">
+          <h2>Google Drive Senkronizasyonu</h2>
+          <p class="muted small">Veriler kendi Google Drive'ınızda tek bir dosyada (<code id="drive-file"></code>) saklanır ve telefon ile bilgisayar arasında otomatik eşitlenir. Uygulama yalnızca kendi oluşturduğu bu dosyaya erişebilir.</p>
+          <div id="drive-unsupported" class="notice" hidden>Google Drive bağlantısı için uygulamanın <b>https://</b> adresinden (ör. GitHub Pages) veya <b>http://localhost</b> üzerinden açılması gerekir. Dosya olarak açıldığında yalnızca yerel kayıt çalışır.</div>
+          <label id="drive-client-wrap">Google OAuth istemci kimliği (Client ID)
+            <input id="drive-client" placeholder="1234567890-xxxx.apps.googleusercontent.com" autocomplete="off">
+          </label>
+          <div class="drive-status"><span id="drive-dot" class="dot"></span><span id="drive-status-text"></span></div>
+          <div class="chips">
+            <button class="btn primary" id="drive-connect" type="button">Google Drive'a bağlan</button>
+            <button class="btn" id="drive-sync" type="button">Şimdi eşitle</button>
+            <button class="btn danger" id="drive-disconnect" type="button">Bağlantıyı kes</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Veri ve Yedekleme</h2>
+          <p class="muted small">Bu cihazda her zaman yerel bir kopya tutulur (çevrimdışı çalışma için). Drive bağlı değilse veriler yalnızca bu tarayıcıdadır; düzenli yedek alın.</p>
+          <div class="chips">
+            <button class="btn" id="btn-export">Yedeği indir (JSON)</button>
+            <label class="btn">Yedekten yükle<input type="file" id="file-import" accept="application/json" hidden></label>
+            <button class="btn danger" id="btn-reset">Tüm verileri sil</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal -->
+  <dialog id="modal"><form method="dialog" id="modal-form" class="modal"></form></dialog>
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+  <div id="toast" class="toast" hidden></div>
+  <button id="sync-chip" class="sync-chip" type="button" hidden></button>
+
+  <script src="js/config.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/calc.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/drive.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
