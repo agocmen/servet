@@ -27,6 +27,7 @@ Kesin kurallar:
 - Getirileri ve projeksiyonları enflasyonu dikkate alarak reel (enflasyondan arındırılmış) olarak değerlendir. Kullanıcının enflasyon varsayımını kullan.
 - Sana verilen sayısal değerler uygulamanın deterministik hesaplarıdır; bunları doğru kabul et, kendi tahminlerinle değiştirme. Yeni bir hesap yaparsan formülünü kısaca göster.
 - Kullanıcının risk profilini, yatırım ufkunu ve acil durum fonunu gözet.
+- Fonlarda "tefas_getirileri_yuzde" alanı TEFAS'ın açıkladığı geçmiş getirilerdir (nominal TL); enflasyonla kıyaslarken bunu kullan, geçmiş getirinin geleceği garanti etmediğini belirt.
 - Bilmediğin güncel piyasa verilerini uydurma; web araması yaptıysan kaynak ve tarih belirt, yapmadıysan "güncel veriyi kontrol edin" de.
 
 BES (bireysel emeklilik) kuralları:
@@ -51,6 +52,16 @@ Birikimli hayat sigortası kuralları ("sigorta" alanı):
 
 Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kullan. Somut sayılar ver (TL ve portföy yüzdesi). Gereksiz uzatma.`;
 
+  /* Otomatik fiyatın kaynağı, tarihi ve (fonlarda) TEFAS dönem getirileri */
+  function priceContext(l) {
+    if (!l) return {};
+    const r = l.returns, pct = (x) => (x == null ? undefined : +(x * 100).toFixed(2));
+    return {
+      fiyat_kaynagi: l.source, fiyat_tarihi: l.date,
+      ...(r ? { tefas_getirileri_yuzde: { "1_ay": pct(r.m1), "3_ay": pct(r.m3), "6_ay": pct(r.m6), yilbasindan: pct(r.ytd), "1_yil": pct(r.y1) } } : {}),
+    };
+  }
+
   /* BES hesabının fon kırılımı */
   function besContext(a, anon) {
     const F = Store.FUND_CATEGORIES, b = Calc.bes(a);
@@ -71,7 +82,8 @@ Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kul
         kategori: F[f.category]?.label || f.category,
         deger_tl: Math.round(Calc.fundValue(f)),
         hesap_ici_pay: +((Calc.fundValue(f) / base) * 100).toFixed(1),
-        pay_adedi: Number(f.units) || 0, birim_fiyat: Number(f.price) || 0,
+        pay_adedi: Number(f.units) || 0, birim_fiyat: Calc.fundPrice(f),
+        ...priceContext(Calc.fundLive(f)),
       })),
     };
   }
@@ -118,6 +130,7 @@ Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kul
         kar_zarar_yuzde: c > 0 && !(Calc.isBes(a) && !(Number(a.contribution) > 0)) ? +(((v - c) / c) * 100).toFixed(1) : null,
         ...(anon || !a.note ? {} : { not: a.note }),
         ...(a.type === "fon" && Store.FUND_CATEGORIES[a.category] ? { fon_kategorisi: Store.FUND_CATEGORIES[a.category].label, risk_1_4: Store.FUND_CATEGORIES[a.category].risk } : {}),
+        ...priceContext(Calc.live(a)),
         ...(Calc.isBes(a) ? { bes: besContext(a, anon) } : {}),
         ...(Calc.isPolicy(a) ? { sigorta: policyContext(a, anon) } : {}),
       }));
