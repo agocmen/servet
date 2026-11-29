@@ -123,6 +123,7 @@ const Store = (() => {
   function snapshot(summary) {
     const date = today();
     const entry = { date, total: summary.total, cost: summary.cost, byType: summary.byType };
+    if (typeof Rates !== "undefined" && Rates.rate("USD") > 0) entry.fx = Rates.current(); // o günün TCMB kurları
     const i = data.snapshots.findIndex((s) => s.date === date);
     if (summary.total === 0 && i < 0 && data.snapshots.length === 0) return;
     if (i >= 0 && JSON.stringify(data.snapshots[i]) === JSON.stringify(entry)) return; // değişiklik yok
