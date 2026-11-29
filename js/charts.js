@@ -59,7 +59,15 @@ const Charts = (() => {
       el("text", { x: P.l - 8, y: Y(t) + 4, "text-anchor": "end" }, svg).textContent = Fmt.compact(t);
     }
     el("line", { x1: P.l, x2: W - P.r, y1: H - P.b, y2: H - P.b, stroke: "var(--axis)" }, svg);
-    const labelIdx = xs.length <= 4 ? xs.map((_, i) => i) : [0, Math.floor((xs.length - 1) / 2), xs.length - 1];
+    // Uçlar her zaman; aradakiler yalnızca komşusuna yeterince uzaksa (etiket çakışmasın)
+    const cand = xs.length <= 4 ? xs.map((_, i) => i) : [0, Math.floor((xs.length - 1) / 2), xs.length - 1];
+    const labelIdx = [];
+    for (const i of cand) {
+      const tooCloseToEnd = i !== xs.length - 1 && i !== 0 && X(xs[xs.length - 1]) - X(xs[i]) < 70;
+      if (tooCloseToEnd || (labelIdx.length && X(xs[i]) - X(xs[labelIdx[labelIdx.length - 1]]) < 70)) continue;
+      labelIdx.push(i);
+    }
+    if (!labelIdx.includes(xs.length - 1)) { if (labelIdx.length > 1 && X(xs[xs.length - 1]) - X(xs[labelIdx[labelIdx.length - 1]]) < 70) labelIdx.pop(); labelIdx.push(xs.length - 1); }
     for (const i of labelIdx) {
       el("text", { x: X(xs[i]), y: H - 6, "text-anchor": i === 0 ? "start" : i === xs.length - 1 ? "end" : "middle" }, svg)
         .textContent = new Date(xs[i]).toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
