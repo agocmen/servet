@@ -32,16 +32,21 @@
   /* ---------- Dashboard ---------- */
   function renderDashboard() {
     const d = D(), s = S(), st = d.settings;
-    $("#dash-date").textContent = Fmt.date(new Date());
-    const day = Calc.period(d.snapshots, 1, s, st.inflation);
-    const month = Calc.period(d.snapshots, 30, s, st.inflation);
+    const fx = Rates.info;
+    $("#dash-date").textContent = fx
+      ? `${Fmt.date(new Date())} · TCMB ${Fmt.date(fx.tarih)}: $ ${Fmt.tlOnly(fx.USD.alis, 4).replace("₺", "").trim()} · € ${Fmt.tlOnly(fx.EUR.alis, 4).replace("₺", "").trim()}`
+      : Fmt.date(new Date());
+    const ccy = Fmt.ccy;
+    $$("#ccy-seg button").forEach((b) => { b.classList.toggle("active", b.dataset.ccy === ccy); b.disabled = b.dataset.ccy !== "TRY" && !(Rates.rate(b.dataset.ccy) > 0); });
+    const day = Calc.period(d.snapshots, 1, s, st.inflation, ccy);
+    const month = Calc.period(d.snapshots, 30, s, st.inflation, ccy);
     const fire = d.goals.find((g) => g.kind === "fire") || d.goals[0];
     const fireR = fire ? Calc.goal(fire, s.total, st.inflation) : null;
     const tiles = [
       { label: "Toplam Varlık", value: Fmt.tl(s.total), sub: `${d.assets.length} varlık` },
       { label: "Kâr / Zarar", value: `<span class="${Fmt.cls(s.pl)}">${Fmt.tl(s.pl)}</span>`, sub: `<span class="${Fmt.cls(s.pl)}">${Fmt.pct(s.plPct)}</span> · maliyet ${Fmt.tl(s.cost)}` },
-      { label: "Son 30 Gün", value: month && month.elapsedDays > 0 ? `<span class="${Fmt.cls(month.nominal)}">${Fmt.pct(month.nominal)}</span>` : "—", sub: month && month.elapsedDays > 0 ? `Reel: <span class="${Fmt.cls(month.real)}">${Fmt.pct(month.real)}</span> · ${month.elapsedDays} gün` : "Veri birikiyor" },
-      { label: "Bugünkü Değişim", value: day && day.elapsedDays > 0 ? `<span class="${Fmt.cls(day.change)}">${Fmt.tl(day.change)}</span>` : "—", sub: day && day.elapsedDays > 0 ? `${Fmt.pct(day.nominal)} · ${Fmt.date(day.from)}'den beri` : "İlk kayıt bugün" },
+      { label: "Son 30 Gün", value: month && month.elapsedDays > 0 ? `<span class="${Fmt.cls(month.nominal)}">${Fmt.pct(month.nominal)}</span>` : "—", sub: month && month.elapsedDays > 0 ? (month.real != null ? `Reel: <span class="${Fmt.cls(month.real)}">${Fmt.pct(month.real)}</span>` : `${month.ccy} bazında`) + ` · ${month.elapsedDays} gün` : "Veri birikiyor" },
+      { label: "Bugünkü Değişim", value: day && day.elapsedDays > 0 ? `<span class="${Fmt.cls(day.change)}">${Fmt.money(day.change)}</span>` : "—", sub: day && day.elapsedDays > 0 ? `${Fmt.pct(day.nominal)} · ${Fmt.date(day.from)}'den beri` : "İlk kayıt bugün" },
       fireR ? { label: fire.name, value: Fmt.pctPlain(fireR.progress, 0), sub: `Kalan: ${Fmt.months(fireR.monthsToTarget)}` } : { label: "Hedef", value: "—", sub: "Hedef ekleyin" },
     ];
     $("#dash-tiles").innerHTML = tiles.map((t) => `<div class="tile"><div class="label">${esc(t.label)}</div><div class="value">${t.value}</div><div class="sub">${t.sub}</div></div>`).join("");
@@ -50,10 +55,12 @@
       .map(([k, v]) => ({ label: T[k]?.label || k, value: v, sub: `${d.assets.filter((a) => a.type === k).length} varlık` }));
     Charts.bars($("#dash-alloc"), alloc, s.total);
 
+    // Geçmiş değerler her günün kendi TCMB kuruyla çevrilir
+    const k = (x) => (ccy === "TRY" ? 1 : Rates.rateOn(ccy, x.date, x.fx));
     Charts.line($("#dash-history"), [
-      { name: "Portföy değeri", color: "var(--series-1)", points: d.snapshots.map((x) => ({ x: x.date, y: x.total })) },
-      { name: "Yatırılan maliyet", color: "var(--series-2)", dashed: true, points: d.snapshots.map((x) => ({ x: x.date, y: x.cost || 0 })) },
-    ]);
+      { name: `Portföy değeri (${Fmt.symbol(ccy)})`, color: "var(--series-1)", points: d.snapshots.map((x) => ({ x: x.date, y: x.total / k(x) })) },
+      { name: "Yatırılan maliyet", color: "var(--series-2)", dashed: true, points: d.snapshots.map((x) => ({ x: x.date, y: (x.cost || 0) / k(x) })) },
+    ], { format: Fmt.money });
 
     $("#dash-goals").innerHTML = d.goals.length ? d.goals.map((g) => {
       const r = Calc.goal(g, s.total, st.inflation);
@@ -82,6 +89,11 @@
     b.title = m ? "Tutarları göster" : "Tutarları gizle";
     document.body.classList.toggle("masked", m);
   }
+  $("#ccy-seg").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-ccy]"); if (!b || b.disabled) return;
+    Fmt.setCcy(b.dataset.ccy); refresh();
+  });
+
   $("#btn-mask").addEventListener("click", () => {
     Fmt.setMasked(!Fmt.masked); renderMaskBtn(); refresh();
     toast(Fmt.masked ? "Tutarlar gizlendi" : "Tutarlar gösteriliyor");
@@ -317,8 +329,7 @@
       <label>Para birimi<select name="currency" id="p-cur">${opts}</select></label>
       <label>Aylık prim (poliçe para birimiyle)<input name="monthlyPremium" type="number" step="any" min="0" required value="${a.monthlyPremium}"></label>
       <label>Vade sonu ek ödeme (%)<input name="bonusPct" type="number" step="any" value="${a.bonusPct}"></label>
-      <label id="p-rate-wrap">Güncel kur (TL)<input name="rate" id="p-rate" type="number" step="any" min="0" value="${Calc.fxRate(a.currency || "USD") || ""}"></label>
-      <p class="hint">Kur Ayarlar'daki döviz kurunu da günceller; tüm poliçeler aynı kuru kullanır.</p>
+      <div id="p-rate-wrap" class="small muted" style="align-self:end;padding-bottom:10px"></div>
       <label>Ödenen prim sayısı (boşsa otomatik)<input name="paidCountOverride" type="number" step="1" min="0" value="${a.paidCountOverride || ""}" placeholder="Başlangıçtan bugüne"></label>
       <label>…şu tarih itibarıyla<input name="paidCountDate" type="date" value="${a.paidCountDate || ""}"></label>
       <p class="hint">Prim sayısını elle girerseniz bu tarihten sonra her ay otomatik bir prim eklenir.</p>
@@ -337,7 +348,6 @@
       <div class="actions">${edit ? `<button class="btn danger" value="delete" formnovalidate>Sil</button><span class="spacer"></span>` : ""}${cancelBtn}<button class="btn primary" value="save">Kaydet</button></div>
     `, (fd, action) => {
       if (action === "delete") { if (confirm(`“${a.name}” poliçesi silinsin mi?`)) { Store.remove("assets", a.id); refresh(); toast("Poliçe silindi"); } return; }
-      if (fd.currency !== "TRY" && +fd.rate > 0) st.fx = { ...(st.fx || {}), [fd.currency]: +fd.rate };
       const item = {
         id: a.id, type: "sigorta", name: fd.name.trim(), insurer: fd.insurer.trim(), product: fd.product.trim(), startDate: fd.startDate,
         termYears: +fd.termYears || 0, currency: fd.currency, monthlyPremium: +fd.monthlyPremium || 0, bonusPct: +fd.bonusPct || 0,
@@ -355,9 +365,12 @@
       const tmp = { startDate: g("startDate"), termYears: +g("termYears"), currency: cur, monthlyPremium: +g("monthlyPremium"), bonusPct: +g("bonusPct"),
         paidCountOverride: +g("paidCountOverride"), paidCountDate: g("paidCountDate"), surrenderValue: +g("surrenderValue"),
         surrenderSchedule: parseSchedule(g("surrenderSchedule")), valueBasis: g("valueBasis") };
-      const rate = cur === "TRY" ? 1 : +g("rate") || Calc.fxRate(cur);
+      const rate = cur === "TRY" ? 1 : Calc.fxRate(cur);
+      $("#p-rate-wrap").textContent = cur === "TRY" ? "" : rate > 0
+        ? `TCMB ${cur} kuru: ${Fmt.tlOnly(rate, 4)}${Rates.info ? ` (${Fmt.date(Rates.info.tarih)})` : ""}`
+        : `TCMB ${cur} kuru alınamadı`;
       const p = Calc.policy(tmp);
-      const tl = (v) => Fmt.tl(v * rate);
+      const tl = (v) => Fmt.tl(v * rate); // seçili gösterim para biriminde
       $("#p-preview").innerHTML = !tmp.monthlyPremium || !tmp.termYears ? `<span class="muted small">Aylık prim ve vadeyi girince özet burada görünür.</span>` : `
         <div class="goal-stats">
           <div><span>Ödenen prim</span><b>${p.paid} / ${p.n} ay</b></div>
@@ -536,7 +549,7 @@
 
   function reportMarkdown() {
     const d = D(), s = S(), st = d.settings;
-    const p = Calc.period(d.snapshots, reportDays, s, st.inflation);
+    const p = Calc.period(d.snapshots, reportDays, s, st.inflation, Fmt.ccy);
     const label = PERIOD_LABEL[reportDays];
     const hasTypeHistory = !!(p && p.elapsedDays > 0 && p.past.byType && Object.keys(p.past.byType).length);
     const lines = [`# ${label} Finansal Durum Raporu — ${Fmt.date(new Date())}`, ""];
@@ -544,8 +557,8 @@
       `- Toplam varlık: **${Fmt.tl(s.total)}**`,
       `- Toplam maliyet: ${Fmt.tl(s.cost)} · Kâr/zarar: **${Fmt.tl(s.pl)} (${Fmt.pct(s.plPct)})**`);
     if (p && p.elapsedDays > 0) {
-      lines.push(`- Dönem (${Fmt.date(p.from)} → bugün, ${p.elapsedDays} gün): ${Fmt.tl(p.change)} (${Fmt.pct(p.nominal)}), reel ${Fmt.pct(p.real)}`,
-        `  - Yeni yatırım/çekim etkisi: ${Fmt.tl(p.costChange)} · Piyasa etkisi: ${Fmt.tl(p.market)}`);
+      lines.push(`- Dönem (${Fmt.date(p.from)} → bugün, ${p.elapsedDays} gün): ${Fmt.money(p.change)} (${Fmt.pct(p.nominal)})${p.real != null ? `, reel ${Fmt.pct(p.real)}` : ` — ${p.ccy} bazında`}`,
+        `  - Yeni yatırım/çekim etkisi: ${Fmt.money(p.costChange)} · Piyasa etkisi: ${Fmt.money(p.market)}`);
     } else lines.push(`- Dönem karşılaştırması için yeterli geçmiş veri yok (ilk kayıt: ${d.snapshots[0] ? Fmt.date(d.snapshots[0].date) : "bugün"}).`);
     lines.push("", `## Varlık Dağılımı`, `| Tür | Değer | Pay |${hasTypeHistory ? " Dönem değişimi |" : ""}`, `|---|---|---|${hasTypeHistory ? "---|" : ""}`);
     for (const [k, v] of Object.entries(s.byType).sort((a, b) => b[1] - a[1])) {
@@ -597,7 +610,7 @@
   });
   $("#report-print").addEventListener("click", () => window.print());
   $("#report-ai").addEventListener("click", async () => {
-    const t = AI.TASKS.report(PERIOD_LABEL[reportDays], Fmt.unmasked(reportMarkdown));
+    const t = AI.TASKS.report(PERIOD_LABEL[reportDays], Fmt.plain(reportMarkdown));
     const box = $("#report-ai-out");
     box.innerHTML = `<h3>✦ AI Yorumu</h3><div class="md"></div>`;
     chat = []; log.innerHTML = "";
@@ -616,13 +629,27 @@
     if (b) { e.preventDefault(); Store.data.aiNotes = Store.data.aiNotes.filter((n) => n.id !== b.dataset.delNote); Store.save(); renderSaved(); renderDashboard(); }
   });
 
+  /* ---------- Döviz kurları (TCMB) ---------- */
+  function renderFx() {
+    const fx = Rates.info, el = $("#fx-info");
+    if (!el) return;
+    el.innerHTML = fx
+      ? `USD <b>${Fmt.tlOnly(fx.USD.alis, 4)}</b> · EUR <b>${Fmt.tlOnly(fx.EUR.alis, 4)}</b> — TCMB ${Fmt.date(fx.tarih)} tarihli gösterge kurları`
+        + (Rates.error ? ` <span class="neg">(son güncelleme alınamadı: ${esc(Rates.error)})</span>` : "")
+      : `<span class="neg">Kurlar henüz alınamadı${Rates.error ? `: ${esc(Rates.error)}` : ""}. İnternet bağlantısını kontrol edin.</span>`;
+  }
+  $("#fx-refresh").addEventListener("click", async () => {
+    await Rates.refresh(); renderFx(); refresh();
+    toast(Rates.error ? "Kurlar alınamadı" : "TCMB kurları güncel");
+  });
+  Rates.onChange(() => { renderFx(); refresh(); });
+
   /* ---------- Ayarlar ---------- */
   function fillSettings() {
     const f = $("#settings-form"), st = D().settings;
     for (const k of ["inflation", "riskProfile", "monthlyExpense", "monthlySaving", "age", "horizon", "model"]) if (f.elements[k]) f.elements[k].value = st[k] ?? "";
     f.elements.anonymize.checked = !!st.anonymize;
-    f.elements.fxUSD.value = st.fx?.USD || "";
-    f.elements.fxEUR.value = st.fx?.EUR || "";
+    renderFx();
     f.elements.apiKey.value = Store.getApiKey();
     f.elements.rememberKey.checked = Store.isKeyRemembered();
   }
@@ -637,7 +664,6 @@
     st.horizon = +f.elements.horizon.value || null;
     st.model = f.elements.model.value;
     st.anonymize = f.elements.anonymize.checked;
-    st.fx = { ...(st.fx || {}), USD: +f.elements.fxUSD.value || 0, EUR: +f.elements.fxEUR.value || 0 };
     Store.setApiKey(f.elements.apiKey.value.trim(), f.elements.rememberKey.checked);
     Store.save(); refresh();
     $("#settings-saved").textContent = "Kaydedildi ✓"; setTimeout(() => ($("#settings-saved").textContent = ""), 2000);
@@ -674,9 +700,9 @@
       if (!lines.length) lines.push("Dosyada eklenecek varlık bulunamadı.");
       if ((r.added.length || r.updated.length) && Drive.state.enabled) lines.push("Google Drive'a eşitleniyor; diğer cihazlarınızda da görünecek.");
       const fxMissing = D().assets.some((a) => Calc.isPolicy(a) && (a.currency || "USD") !== "TRY" && !Calc.fxRate(a.currency || "USD"));
-      if (fxMissing) lines.push("⚠ USD/TL kuru girilmemiş: sigorta poliçeleri 0 TL görünür. Ayarlar → USD/TL kuru alanını doldurun.");
+      if (fxMissing) lines.push("⚠ TCMB kurları henüz alınamadı; döviz bazlı poliçeler şimdilik 0 görünür. İnternet bağlantısını kontrol edip sayfayı yenileyin.");
       alert(lines.join("\n\n"));
-      if (r.added.length || r.updated.length) show(fxMissing ? "settings" : "assets");
+      if (r.added.length || r.updated.length) show("assets");
     } catch (err) { alert("Dosya okunamadı: " + err.message); }
     e.target.value = "";
   });
@@ -746,6 +772,8 @@
   refresh();
   Drive.init();
   renderDrive();
+  Rates.refresh().then(renderFx);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") Rates.refresh(); });
   const fromHash = () => { const v = location.hash.slice(1); if ($("#view-" + v)) show(v); };
   window.addEventListener("hashchange", fromHash);
   fromHash();
