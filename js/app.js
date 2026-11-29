@@ -659,12 +659,24 @@
   $("#file-merge").addEventListener("change", async (e) => {
     const file = e.target.files[0]; if (!file) return;
     try {
-      const r = Store.mergeAssets(await file.text());
+      const text = await file.text();
+      const r = Store.mergeAssets(text);
+      if (r.duplicates.length && confirm(`Bu kayıtlar zaten var: ${r.duplicates.join(", ")}.\n\nDosyadaki bilgilerle GÜNCELLENSİN mi? (Tamam = güncelle, İptal = olduğu gibi bırak)`)) {
+        r.updated = Store.mergeAssets(text, { overwrite: true }).updated;
+        r.duplicates = [];
+      }
       refresh();
-      alert(`${r.added.length} varlık eklendi${r.added.length ? ": " + r.added.join(", ") : ""}.` +
-        (r.skipped.length ? `\n${r.skipped.length} kayıt zaten mevcut olduğu için atlandı: ${r.skipped.join(", ")}` : "") +
-        (r.added.length && Drive.state.enabled ? "\nGoogle Drive'a eşitleniyor; diğer cihazlarınızda da görünecek." : ""));
-      if (r.added.length) show("assets");
+      const lines = [];
+      if (r.added.length) lines.push(`${r.added.length} varlık eklendi: ${r.added.join(", ")}`);
+      if (r.updated.length) lines.push(`${r.updated.length} varlık güncellendi: ${r.updated.join(", ")}`);
+      if (r.duplicates.length) lines.push(`Değiştirilmeden bırakıldı: ${r.duplicates.join(", ")}`);
+      if (r.unsupported.length) lines.push(`Bu sürüm tanımıyor: ${r.unsupported.join(", ")}.\nSayfa eski sürümle açılmış olabilir — sayfayı yenileyip tekrar deneyin.`);
+      if (!lines.length) lines.push("Dosyada eklenecek varlık bulunamadı.");
+      if ((r.added.length || r.updated.length) && Drive.state.enabled) lines.push("Google Drive'a eşitleniyor; diğer cihazlarınızda da görünecek.");
+      const fxMissing = D().assets.some((a) => Calc.isPolicy(a) && (a.currency || "USD") !== "TRY" && !Calc.fxRate(a.currency || "USD"));
+      if (fxMissing) lines.push("⚠ USD/TL kuru girilmemiş: sigorta poliçeleri 0 TL görünür. Ayarlar → USD/TL kuru alanını doldurun.");
+      alert(lines.join("\n\n"));
+      if (r.added.length || r.updated.length) show(fxMissing ? "settings" : "assets");
     } catch (err) { alert("Dosya okunamadı: " + err.message); }
     e.target.value = "";
   });
