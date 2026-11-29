@@ -119,6 +119,8 @@ label.check input { width: auto; }
 .invest-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 12px; align-items: end; }
 .invest-grid .full { grid-column: 1 / -1; }
 @media (max-width: 860px) { .invest-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.src-tag { font-size: 0.72rem; padding: 0 6px; border-radius: 99px; border: 1px solid var(--border); color: var(--text-2); white-space: nowrap; }
+.src-tag.warn { color: var(--warn); border-color: currentColor; }
 .row-actions { display: flex; gap: 6px; justify-content: flex-end; }
 .table tr.bes-head td { border-bottom-color: transparent; }
 .table tr.fund-row td { padding-top: 6px; padding-bottom: 6px; font-size: 0.85rem; border-bottom: 1px dashed var(--grid); }
