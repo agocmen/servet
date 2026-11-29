@@ -21,10 +21,7 @@ const Calc = (() => {
 
   /* Birikimli hayat sigortası: aylık prim (ay başında), vade sonunda ödenen primler + %bonus döviz cinsinden geri ödenir */
   const isPolicy = (a) => a.type === "sigorta";
-  function fxRate(cur) {
-    if (!cur || cur === "TRY") return 1;
-    return Number(Store.data && Store.data.settings && Store.data.settings.fx && Store.data.settings.fx[cur]) || 0;
-  }
+  const fxRate = (cur) => Rates.rate(cur); // TCMB (bkz. js/rates.js)
   function policy(a, today = new Date()) {
     const n = Math.max(0, Math.round((Number(a.termYears) || 0) * 12));
     const P = Number(a.monthlyPremium) || 0;
@@ -227,7 +224,7 @@ const Calc = (() => {
     // Sigorta poliçeleri
     const policies = assets.filter(isPolicy);
     const noRate = [...new Set(policies.map((a) => a.currency || "USD").filter((c) => c !== "TRY" && !fxRate(c)))];
-    if (noRate.length) flags.push({ level: "crit", text: `${noRate.join(", ")}/TL kuru girilmedi; döviz bazlı sigorta poliçelerinin değeri 0 görünüyor (Ayarlar → Döviz kurları).` });
+    if (noRate.length) flags.push({ level: "crit", text: `${noRate.join(", ")}/TL kuru TCMB'den alınamadı; döviz bazlı poliçeler 0 görünüyor. İnternet bağlantısını kontrol edip sayfayı yenileyin.` });
     for (const a of policies) {
       const p = policy(a);
       if (p.basis === "paid" && p.surrender == null) flags.push({ level: "warn", text: `“${a.name}” değeri ödenen primlere göre hesaplanıyor; erken çıkış kesinti tablosunu veya iştira değerini girin.` });
@@ -240,21 +237,27 @@ const Calc = (() => {
     return flags;
   }
 
-  /* Dönemsel performans: bugün ile N gün önceki (veya ilk) anlık görüntü arasındaki fark */
-  function period(snapshots, days, current, inflationPct) {
+  /* Dönemsel performans: bugün ile N gün önceki (veya ilk) anlık görüntü arasındaki fark.
+     ccy ≠ TRY ise her iki uç kendi tarihindeki TCMB kuruyla çevrilir (döviz bazlı getiri); tutarlar o para biriminde döner.
+     Reel getiri yalnızca TL'de (TL enflasyonuyla) hesaplanır. */
+  function period(snapshots, days, current, inflationPct, ccy = "TRY") {
     if (!snapshots.length) return null;
     const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - days);
     const cut = cutoff.toLocaleDateString("sv-SE");
     const past = [...snapshots].reverse().find((s) => s.date <= cut) || snapshots[0];
     const elapsedDays = Math.max((Date.now() - new Date(past.date).getTime()) / 864e5, 0);
-    const change = current.total - past.total;
-    const nominal = past.total > 0 ? change / past.total : 0;
+    const rNow = ccy === "TRY" ? 1 : Rates.rate(ccy), rPast = ccy === "TRY" ? 1 : Rates.rateOn(ccy, past.date, past.fx);
+    if (!(rNow > 0) || !(rPast > 0)) ccy = "TRY";
+    const kNow = ccy === "TRY" ? 1 : rNow, kPast = ccy === "TRY" ? 1 : rPast;
+    const nowTotal = current.total / kNow, pastTotal = past.total / kPast;
+    const change = nowTotal - pastTotal;
+    const nominal = pastTotal > 0 ? change / pastTotal : 0;
     const inflFactor = Math.pow(1 + (Number(inflationPct) || 0) / 100, elapsedDays / 365);
-    const real = (1 + nominal) / inflFactor - 1;
+    const real = ccy === "TRY" ? (1 + nominal) / inflFactor - 1 : null;
     // Yatırılan sermaye değişimini (maliyet artışı) piyasa etkisinden ayır
-    const costChange = current.cost - (past.cost || 0);
+    const costChange = current.cost / kNow - (past.cost || 0) / kPast;
     const market = change - costChange;
-    return { from: past.date, elapsedDays: Math.round(elapsedDays), change, nominal, real, costChange, market, past };
+    return { from: past.date, elapsedDays: Math.round(elapsedDays), ccy, change, nominal, real, costChange, market, past };
   }
 
   const pct0 = (x) => Math.round(x * 100);
@@ -264,21 +267,37 @@ const Calc = (() => {
 
 /* Biçimlendirme yardımcıları */
 const Fmt = (() => {
-  const tl = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 0 });
-  const tl2 = new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", maximumFractionDigits: 2 });
+  const fmts = {};
+  const money = (cur, d) => (fmts[cur + d] = fmts[cur + d] ||
+    new Intl.NumberFormat("tr-TR", { style: "currency", currency: cur, minimumFractionDigits: d, maximumFractionDigits: d }));
   const num = new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 6 });
   const compact = new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 });
+  const SYMBOL = { TRY: "₺", USD: "$", EUR: "€" };
   // Gizlilik modu: tutarlar ekranda maskelenir (yüzdeler görünür kalır). Cihaz başına hatırlanır.
-  let masked = false;
-  try { masked = localStorage.getItem("pawm.mask") === "1"; } catch (_) {}
-  const M = "₺ ••••";
+  let masked = false, ccy = "TRY";
+  try { masked = localStorage.getItem("pawm.mask") === "1"; ccy = localStorage.getItem("pawm.ccy") || "TRY"; } catch (_) {}
+  /* Gösterim para birimi: kur yoksa TL'ye düşer. Tüm tutarlar uygulamada TL tutulur, yalnızca gösterimde çevrilir. */
+  const active = () => (ccy !== "TRY" && typeof Rates !== "undefined" && Rates.rate(ccy) > 0 ? ccy : "TRY");
+  const conv = (v) => { const c = active(); return c === "TRY" ? v : v / Rates.rate(c); };
+  const mask = () => `${SYMBOL[active()]} ••••`;
   return {
     get masked() { return masked; },
     setMasked(v) { masked = !!v; try { localStorage.setItem("pawm.mask", masked ? "1" : "0"); } catch (_) {} },
-    /* AI'a veya panoya giden metinler maskelenmemeli */
+    get ccy() { return active(); },
+    get chosenCcy() { return ccy; },
+    setCcy(c) { ccy = SYMBOL[c] ? c : "TRY"; try { localStorage.setItem("pawm.ccy", ccy); } catch (_) {} },
+    symbol: (c) => SYMBOL[c || active()],
+    /* Panoya giden metinler maskelenmemeli */
     unmasked(fn) { const prev = masked; masked = false; try { return fn(); } finally { masked = prev; } },
-    tl: (v) => (masked ? M : isFinite(v) ? tl.format(v) : "—"),
-    tl2: (v) => (masked ? M : isFinite(v) ? tl2.format(v) : "—"),
+    /* AI'a giden metinler: maskesiz ve TL */
+    plain(fn) { const pm = masked, pc = ccy; masked = false; ccy = "TRY"; try { return fn(); } finally { masked = pm; ccy = pc; } },
+    /* TL tutarı seçili para biriminde göster */
+    tl: (v) => (masked ? mask() : isFinite(v) ? money(active(), 0).format(conv(v)) : "—"),
+    tl2: (v) => (masked ? mask() : isFinite(v) ? money(active(), 2).format(conv(v)) : "—"),
+    /* Zaten seçili para birimine çevrilmiş tutarı biçimlendir (grafikler) */
+    money: (v) => (masked ? mask() : isFinite(v) ? money(active(), 0).format(v) : "—"),
+    /* Her zaman TL (girdi alanları, kur gösterimi) */
+    tlOnly: (v, d = 2) => (isFinite(v) ? money("TRY", d).format(v) : "—"),
     num: (v) => (masked ? "•••" : num.format(v || 0)),
     compact: (v) => (masked ? "•••" : compact.format(v || 0)),
     pct: (v, d = 1) => (isFinite(v) ? (v >= 0 ? "+" : "") + "%" + (v * 100).toFixed(d).replace(".", ",") : "—").replace("+%-", "-%").replace("%-", "-%"),
