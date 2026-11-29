@@ -120,7 +120,10 @@
       const v = Calc.value(a), c = Calc.cost(a), pl = v - c; tv += v; tc += c;
       const besMode = Calc.isBes(a), polMode = Calc.isPolicy(a);
       const pol = polMode ? Calc.policy(a) : null;
-      const qty = T[a.type]?.mode === "adet" ? `${Fmt.num(a.quantity)} × ${Fmt.tl2(a.unitPrice)}`
+      const lp = Calc.live(a);
+      const priceTag = T[a.type]?.mode !== "adet" ? "" : lp ? ` · <span class="src-tag" title="Otomatik fiyat">${esc(lp.source)} ${Fmt.date(lp.date)}</span>`
+        : Prices.expectsLive(a) ? ` · <span class="src-tag warn" title="Otomatik fiyat bulunamadı">elle (kod?)</span>` : a.manualPrice ? ` · <span class="src-tag">elle</span>` : "";
+      const qty = T[a.type]?.mode === "adet" ? `${Fmt.num(a.quantity)} × ${Fmt.tl2(Calc.unitPrice(a))}${priceTag}`
         : besMode ? [a.institution, Store.BES_CONTRACTS[a.contract], `${a.funds.length} fon`].filter(Boolean).map(esc).join(" · ")
         : polMode ? [esc(a.insurer || ""), `${pol.paid}/${pol.n} prim · ${fmtFx(pol.P, pol.cur)}/ay`,
             `vade ${pol.maturityDate ? Fmt.date(pol.maturityDate) : "—"} → ${fmtFx(pol.maturityFx, pol.cur)} (yıllık ${Fmt.pct(pol.irr, 1)} ${pol.cur})`,
@@ -141,7 +144,7 @@
           const fv = Calc.fundValue(f), inc = Calc.fundIncluded(a, f);
           return `<tr class="fund-row${inc ? "" : " excluded"}">
             <td><span class="fund-code">${esc(f.code || "—")}</span> ${esc(f.name || "")}
-              <div class="muted small">${Fmt.num(f.units)} pay × ₺${Fmt.num(f.price)}</div></td>
+              <div class="muted small">${Fmt.num(f.units)} pay × ₺${Fmt.num(Calc.fundPrice(f))}${Calc.fundLive(f) ? ` · <span class="src-tag">TEFAS ${Fmt.date(Calc.fundLive(f).date)}</span>` : Prices.loaded("funds") ? ` · <span class="src-tag warn">elle</span>` : ""}</div></td>
             <td class="hide-sm"><span class="tag ${f.sub === "devlet" ? "tag-state" : ""}">${Store.BES_SUBACCOUNTS[f.sub] || ""}</span> <span class="tag">${F[f.category]?.label || "Diğer"}</span></td>
             <td class="num">${Fmt.tl(fv)}<div class="muted small">${inc ? "hesabın " + Fmt.pctPlain(b.total ? fv / b.total : 0) : "toplama dahil değil"}</div></td>
             <td class="hide-sm"></td><td></td><td class="hide-sm"></td><td></td></tr>`;
@@ -200,7 +203,11 @@
           .map(([k, c]) => `<option value="${k}" ${k === (a.category || "diger") ? "selected" : ""}>${esc(c.label)} — risk ${c.risk}/4${c.hedge ? ", enflasyon korumalı" : ""}</option>`).join("")}</select></label>
       <label data-adet>Miktar / adet<input name="quantity" type="number" step="any" min="0" value="${a.quantity}"></label>
       <label data-adet>Ortalama alış fiyatı (TL)<input name="unitCost" type="number" step="any" min="0" value="${a.unitCost}"></label>
-      <label data-adet class="full">Güncel birim fiyat (TL)<input name="unitPrice" type="number" step="any" min="0" value="${a.unitPrice}"></label>
+      <label id="f-code-wrap">Kod (fon / hisse)<input name="code" id="f-code" value="${esc(a.code || "")}" placeholder="Boşsa addan alınır, ör. SAS, THYAO" autocomplete="off"></label>
+      <label id="f-gold-wrap">Altın türü<select name="goldType" id="f-gold">${Object.entries(Prices.GOLD_TYPES).map(([k, l]) => `<option value="${k}" ${k === (a.goldType || "GRA") ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+      <label data-adet class="full">Güncel birim fiyat (TL)<input name="unitPrice" id="f-price" type="number" step="any" min="0" value="${a.unitPrice}"></label>
+      <label class="check full" id="f-manual-wrap"><input type="checkbox" name="manualPrice" id="f-manual" ${a.manualPrice ? "checked" : ""}> Fiyatı elle gir (otomatik güncellemeyi kapat)</label>
+      <p class="hint" id="f-live"></p>
       <label data-tutar>Yatırılan tutar / anapara (TL)<input name="costTotal" type="number" step="any" min="0" value="${edit ? Calc.cost(a) : ""}"></label>
       <label data-tutar>Güncel değer (TL)<input name="valueTotal" type="number" step="any" min="0" value="${edit ? Calc.value(a) : ""}"></label>
       <label class="full">Not (isteğe bağlı)<input name="note" value="${esc(a.note || "")}" placeholder="Örn: vade 3 ay, %45 faiz"></label>
@@ -211,6 +218,12 @@
       const item = { id: a.id, name: fd.name.trim(), type: fd.type, note: fd.note.trim(), category: fd.type === "fon" ? fd.category : undefined };
       if (mode === "adet") {
         Object.assign(item, { quantity: +fd.quantity || 0, unitCost: +fd.unitCost || 0, unitPrice: +fd.unitPrice || 0 });
+        if (["fon", "hisse"].includes(fd.type)) item.code = fd.code.trim().toLocaleUpperCase("tr") || undefined;
+        if (fd.type === "altin") item.goldType = fd.goldType;
+        item.manualPrice = !!fd.manualPrice;
+        // Otomatik fiyat varsa son bilinen fiyat olarak kaydedilir (kaynak erişilemezse yedek)
+        const lp = Prices.forAsset(item);
+        if (lp) item.unitPrice = lp.price;
       } else {
         Object.assign(item, { quantity: 1, unitCost: +fd.costTotal || 0, unitPrice: +fd.valueTotal || 0 });
       }
@@ -224,10 +237,30 @@
         modal.close(); (t === "bes" ? besModal : policyModal)(null, name); return;
       }
       const mode = T[$("#f-type").value].mode;
-      $("#f-cat-wrap").hidden = $("#f-type").value !== "fon";
+      const ft = $("#f-type").value;
+      $("#f-cat-wrap").hidden = ft !== "fon";
+      $("#f-code-wrap").hidden = !["fon", "hisse"].includes(ft);
+      $("#f-gold-wrap").hidden = ft !== "altin";
+      $("#f-manual-wrap").hidden = !["fon", "hisse", "altin"].includes(ft);
+      liveHint();
       $$("[data-adet]", mform).forEach((l) => { l.hidden = mode !== "adet"; $("input", l).required = mode === "adet" && $("input", l).name !== "unitCost"; });
       $$("[data-tutar]", mform).forEach((l) => { l.hidden = mode !== "tutar"; $("input", l).required = mode === "tutar" && $("input", l).name === "valueTotal"; });
     };
+    function liveHint() {
+      const ft = $("#f-type").value, hint = $("#f-live");
+      if (!["fon", "hisse", "altin"].includes(ft)) { hint.textContent = ""; $("#f-price").readOnly = false; return; }
+      const probe = { type: ft, name: $("input[name=name]", mform).value, code: $("#f-code").value.trim().toLocaleUpperCase("tr"), goldType: $("#f-gold").value, manualPrice: $("#f-manual").checked };
+      const lp = Prices.forAsset(probe);
+      $("#f-price").readOnly = !!lp;
+      if (lp) { $("#f-price").value = lp.price; hint.innerHTML = `Otomatik fiyat: <b>${Fmt.tlOnly(lp.price, 6)}</b> — ${esc(lp.source)}, ${Fmt.date(lp.date)}${lp.code ? ` (${esc(lp.code)})` : ""}. Her gün kendiliğinden güncellenir.`; }
+      else if (probe.manualPrice) hint.textContent = "Fiyatı siz giriyorsunuz; otomatik güncelleme kapalı.";
+      else hint.innerHTML = Prices.loaded({ fon: "funds", hisse: "stocks", altin: "gold" }[ft])
+        ? `<span class="neg">Bu ${ft === "altin" ? "tür" : "kod"} için otomatik fiyat bulunamadı.</span> ${ft === "altin" ? "" : "Kodu kontrol edin (fon: 3 harf, ör. SAS; hisse: BIST kodu, ör. THYAO)."} Bulunamazsa girdiğiniz fiyat kullanılır.`
+        : "Otomatik fiyatlar henüz yüklenmedi (internet bağlantısı?). Girdiğiniz fiyat kullanılır.";
+    }
+    ["#f-code", "#f-gold", "#f-manual"].forEach((s) => $(s).addEventListener("input", liveHint));
+    $("#f-manual").addEventListener("change", liveHint); $("#f-gold").addEventListener("change", liveHint);
+    $("input[name=name]", mform).addEventListener("input", liveHint);
     $("#f-type").addEventListener("change", sync); sync();
   }
 
@@ -280,7 +313,7 @@
       const item = {
         id: a.id, type: "bes", name: fd.name.trim(), institution: fd.institution.trim(), contract: fd.contract,
         startDate: fd.startDate || "", contribution: +fd.contribution || 0, includeState: !!fd.includeState,
-        note: fd.note.trim(), funds: list, quantity: 1, unitCost: 0, unitPrice: 0,
+        note: fd.note.trim(), funds: list.map((f) => ({ ...f, price: Calc.fundLive(f)?.price ?? f.price })), quantity: 1, unitCost: 0, unitPrice: 0,
       };
       Store.upsert("assets", item); refresh(); toast(edit ? "BES hesabı güncellendi" : "BES hesabı eklendi");
     });
@@ -294,7 +327,10 @@
     }
     function updateTotals() {
       const fs = readFunds();
-      $$(".fund-edit", box).forEach((row, i) => { $(".fe-value", row).textContent = "Tutar: " + Fmt.tl2(Calc.fundValue(fs[i])); });
+      $$(".fund-edit", box).forEach((row, i) => {
+        const l = Calc.fundLive(fs[i]);
+        $(".fe-value", row).textContent = (l ? `TEFAS fiyatı ${Fmt.tlOnly(l.price, 6)} (${Fmt.date(l.date)}) · ` : "") + "Tutar: " + Fmt.tl2(Calc.fundValue(fs[i]));
+      });
       const tmp = { type: "bes", funds: fs, includeState: $("input[name=includeState]", mform).checked };
       const b = Calc.bes(tmp);
       $("#bes-total").textContent = `Toplam ${Fmt.tl2(b.total)}${b.devlet ? ` (devlet katkısı ${Fmt.tl2(b.devlet)}${tmp.includeState ? "" : ", hariç"})` : ""}`;
@@ -670,12 +706,21 @@
       ? `USD <b>${Fmt.tlOnly(fx.USD.alis, 4)}</b> · EUR <b>${Fmt.tlOnly(fx.EUR.alis, 4)}</b> — TCMB ${Fmt.date(fx.tarih)} tarihli gösterge kurları`
         + (Rates.error ? ` <span class="neg">(son güncelleme alınamadı: ${esc(Rates.error)})</span>` : "")
       : `<span class="neg">Kurlar henüz alınamadı${Rates.error ? `: ${esc(Rates.error)}` : ""}. İnternet bağlantısını kontrol edin.</span>`;
+    // Otomatik fiyat kaynaklarının durumu
+    const at = Prices.fetchedAt, err = Prices.errors;
+    const row = (k, label) => {
+      const when = at[k] ? new Date(at[k]).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" }) : null;
+      return `${label}: ${err[k] ? `<span class="neg">alınamadı (${esc(err[k])})</span>${when ? ` · son: ${when}` : ""}` : when ? `güncel · ${when}` : "henüz yüklenmedi"}`;
+    };
+    $("#price-info").innerHTML = [row("funds", "Fon ve BES fiyatları (TEFAS)"), row("gold", "Altın/gümüş (Truncgil)"), row("stocks", "BIST hisseleri")].join("<br>");
   }
   $("#fx-refresh").addEventListener("click", async () => {
-    await Rates.refresh(); renderFx(); refresh();
-    toast(Rates.error ? "Kurlar alınamadı" : "TCMB kurları güncel");
+    await Promise.all([Rates.refresh(), Prices.refresh({ force: true })]); renderFx(); refresh();
+    const errs = Object.keys(Prices.errors).length + (Rates.error ? 1 : 0);
+    toast(errs ? "Bazı fiyatlar alınamadı — Ayarlar'a bakın" : "Kurlar ve fiyatlar güncel");
   });
   Rates.onChange(() => { renderFx(); refresh(); });
+  Prices.onChange(() => { renderFx(); refresh(); });
 
   /* ---------- Ayarlar ---------- */
   function fillSettings() {
@@ -806,7 +851,8 @@
   Drive.init();
   renderDrive();
   Rates.refresh().then(renderFx);
-  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") Rates.refresh(); });
+  Prices.refresh().then(renderFx);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { Rates.refresh(); Prices.refresh(); } });
   const fromHash = () => { const v = location.hash.slice(1); if ($("#view-" + v)) show(v); };
   window.addEventListener("hashchange", fromHash);
   fromHash();
