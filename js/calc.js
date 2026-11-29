@@ -19,10 +19,67 @@ const Calc = (() => {
     return { serbest, devlet, total, byCategory };
   }
 
-  const value = (a) => (isBes(a) ? bes(a).total : (Number(a.quantity) || 0) * (Number(a.unitPrice) || 0));
-  /* BES maliyeti = ödenen katkı payı toplamı; girilmemişse değere eşit (kâr/zarar nötr) */
-  const cost = (a) => (isBes(a)
-    ? (Number(a.contribution) > 0 ? Number(a.contribution) : bes(a).total)
+  /* Birikimli hayat sigortası: aylık prim (ay başında), vade sonunda ödenen primler + %bonus döviz cinsinden geri ödenir */
+  const isPolicy = (a) => a.type === "sigorta";
+  function fxRate(cur) {
+    if (!cur || cur === "TRY") return 1;
+    return Number(Store.data && Store.data.settings && Store.data.settings.fx && Store.data.settings.fx[cur]) || 0;
+  }
+  function policy(a, today = new Date()) {
+    const n = Math.max(0, Math.round((Number(a.termYears) || 0) * 12));
+    const P = Number(a.monthlyPremium) || 0;
+    const cur = a.currency || "USD", rate = fxRate(cur);
+    let paid = 0;
+    if (Number(a.paidCountOverride) > 0) {
+      // "X prim, şu tarih itibarıyla ödendi" → o tarihten sonra her ay bir prim eklenir
+      const extra = a.paidCountDate ? Math.max(0, monthsBetween(a.paidCountDate, today)) : 0;
+      paid = Math.min(n || Infinity, Math.round(Number(a.paidCountOverride)) + extra);
+    } else if (a.startDate) { const m = monthsBetween(a.startDate, today); paid = m < 0 ? 0 : Math.min(n, m + 1); }
+    // Poliçe yılı ve erken çıkış kesinti oranı (tablo: yıl sırasıyla %, son değer sonraki yıllar için geçerli)
+    const elapsed = a.startDate ? Math.max(0, monthsBetween(a.startDate, today)) : 0;
+    const policyYear = Math.floor(elapsed / 12) + 1;
+    const schedule = Array.isArray(a.surrenderSchedule) ? a.surrenderSchedule.map(Number).filter((x) => isFinite(x)) : [];
+    const deductionAt = (y) => (schedule.length ? schedule[Math.min(y, schedule.length) - 1] : null);
+    const deductionPct = deductionAt(policyYear);
+    let nextDrop = null;
+    if (schedule.length && a.startDate) {
+      for (let y = policyYear + 1; y <= schedule.length + 1; y++) {
+        const d = deductionAt(y);
+        if (d != null && d < deductionPct) { nextDrop = { date: addMonths(new Date(a.startDate), (y - 1) * 12), pct: d }; break; }
+      }
+    }
+    const paidFx = paid * P, totalFx = n * P;
+    const bonus = (Number(a.bonusPct) || 0) / 100;
+    const maturityFx = totalFx * (1 + bonus);
+    // Yıllık getiri (IRR): P·[(1+r)^n − 1]/r·(1+r) = vade ödemesi → ikiye bölme ile çöz
+    let irr = 0;
+    if (n > 0 && P > 0 && bonus !== 0) {
+      const fvOf = (r) => (Math.abs(r) < 1e-12 ? P * n : P * ((Math.pow(1 + r, n) - 1) / r) * (1 + r));
+      let lo = -0.05, hi = 0.05;
+      for (let i = 0; i < 100; i++) { const mid = (lo + hi) / 2; if (fvOf(mid) > maturityFx) hi = mid; else lo = mid; }
+      irr = Math.pow(1 + (lo + hi) / 2, 12) - 1;
+    }
+    // Erken çıkış değeri: elle girilen > kesinti tablosundan hesaplanan; değerleme esası kullanıcı seçimi
+    const manual = Number(a.surrenderValue) > 0 ? Number(a.surrenderValue) : null;
+    const computed = deductionPct != null ? paidFx * (1 - deductionPct / 100) : null;
+    const surrender = manual != null ? manual : computed;
+    const basis = a.valueBasis === "paid" || surrender == null ? "paid" : manual != null ? "surrender" : "schedule";
+    const valueFx = basis === "paid" ? paidFx : surrender;
+    return {
+      n, paid, remaining: Math.max(n - paid, 0), P, cur, rate, bonus, paidFx, totalFx, maturityFx, irr, basis, surrender,
+      policyYear, deductionPct, nextDrop, schedule,
+      valueFx, valueTry: valueFx * rate, paidTry: paidFx * rate, maturityTry: maturityFx * rate,
+      maturityDate: a.startDate ? addMonths(new Date(a.startDate), n) : null,
+    };
+  }
+
+  const value = (a) => (isBes(a) ? bes(a).total
+    : isPolicy(a) ? policy(a).valueTry
+    : (Number(a.quantity) || 0) * (Number(a.unitPrice) || 0));
+  /* BES maliyeti = ödenen katkı payı toplamı; girilmemişse değere eşit (kâr/zarar nötr).
+     Sigorta maliyeti = ödenen toplam TL (girildiyse), yoksa ödenen primlerin bugünkü kur karşılığı. */
+  const cost = (a) => (isBes(a) ? (Number(a.contribution) > 0 ? Number(a.contribution) : bes(a).total)
+    : isPolicy(a) ? (Number(a.paidTry) > 0 ? Number(a.paidTry) : policy(a).paidTry)
     : (Number(a.quantity) || 0) * (Number(a.unitCost) || 0));
 
   /* Risk/enflasyon analizi için en alt seviye pozisyonlar: BES fonları ayrı ayrı sayılır */
@@ -35,7 +92,8 @@ const Calc = (() => {
           const c = F[f.category] || F.diger;
           out.push({ value: fundValue(f), risk: c.risk, hedge: c.hedge });
         }
-      } else out.push({ value: value(a), risk: T[a.type]?.risk ?? 2, hedge: !!T[a.type]?.hedge });
+      } else if (isPolicy(a)) out.push({ value: value(a), risk: 1, hedge: (a.currency || "USD") !== "TRY" });
+      else out.push({ value: value(a), risk: T[a.type]?.risk ?? 2, hedge: !!T[a.type]?.hedge });
     }
     return out;
   }
@@ -166,7 +224,17 @@ const Calc = (() => {
       else flags.push({ level: "ok", text: `Acil durum fonu ${m.toFixed(1)} aylık harcamayı karşılıyor.` });
     }
 
-    const stale = assets.filter((a) => Date.now() - new Date(a.updatedAt).getTime() > 30 * 864e5);
+    // Sigorta poliçeleri
+    const policies = assets.filter(isPolicy);
+    const noRate = [...new Set(policies.map((a) => a.currency || "USD").filter((c) => c !== "TRY" && !fxRate(c)))];
+    if (noRate.length) flags.push({ level: "crit", text: `${noRate.join(", ")}/TL kuru girilmedi; döviz bazlı sigorta poliçelerinin değeri 0 görünüyor (Ayarlar → Döviz kurları).` });
+    for (const a of policies) {
+      const p = policy(a);
+      if (p.basis === "paid" && p.surrender == null) flags.push({ level: "warn", text: `“${a.name}” değeri ödenen primlere göre hesaplanıyor; erken çıkış kesinti tablosunu veya iştira değerini girin.` });
+      else if (p.basis === "paid" && p.surrender < p.paidFx) flags.push({ level: "warn", text: `“${a.name}” portföyde ödenen primlerle gösteriliyor; bugün çıkılırsa %${p.deductionPct ?? "?"} kesintiyle ${Math.round(p.surrender * (p.rate || 0)).toLocaleString("tr-TR")} TL alınır.` });
+    }
+
+    const stale = assets.filter((a) => !isPolicy(a) && Date.now() - new Date(a.updatedAt).getTime() > 30 * 864e5);
     if (stale.length) flags.push({ level: "warn", text: `${stale.length} varlığın fiyatı 30 günden uzun süredir güncellenmedi.` });
 
     return flags;
@@ -191,7 +259,7 @@ const Calc = (() => {
 
   const pct0 = (x) => Math.round(x * 100);
 
-  return { value, cost, isBes, bes, fundValue, fundIncluded, exposures, summary, realRate, monthlyRate, fv, monthsToTarget, requiredMonthly, goal, healthFlags, period };
+  return { value, cost, isPolicy, policy, fxRate, isBes, bes, fundValue, fundIncluded, exposures, summary, realRate, monthlyRate, fv, monthsToTarget, requiredMonthly, goal, healthFlags, period };
 })();
 
 /* Biçimlendirme yardımcıları */
