@@ -106,9 +106,14 @@
     const F = Store.FUND_CATEGORIES;
     const rows = list.map((a) => {
       const v = Calc.value(a), c = Calc.cost(a), pl = v - c; tv += v; tc += c;
-      const besMode = Calc.isBes(a);
+      const besMode = Calc.isBes(a), polMode = Calc.isPolicy(a);
+      const pol = polMode ? Calc.policy(a) : null;
       const qty = T[a.type]?.mode === "adet" ? `${Fmt.num(a.quantity)} × ${Fmt.tl2(a.unitPrice)}`
-        : besMode ? [a.institution, Store.BES_CONTRACTS[a.contract], `${a.funds.length} fon`].filter(Boolean).map(esc).join(" · ") : "";
+        : besMode ? [a.institution, Store.BES_CONTRACTS[a.contract], `${a.funds.length} fon`].filter(Boolean).map(esc).join(" · ")
+        : polMode ? [esc(a.insurer || ""), `${pol.paid}/${pol.n} prim · ${fmtFx(pol.P, pol.cur)}/ay`,
+            `vade ${pol.maturityDate ? Fmt.date(pol.maturityDate) : "—"} → ${fmtFx(pol.maturityFx, pol.cur)} (yıllık ${Fmt.pct(pol.irr, 1)} ${pol.cur})`,
+            pol.deductionPct != null ? `${pol.policyYear}. yıl, çıkış kesintisi %${pol.deductionPct}` : "",
+            `değer: ${BASIS_LABEL[pol.basis]}${pol.rate ? "" : " · kur girilmedi!"}`].filter(Boolean).join(" · ") : "";
       const noCost = besMode && !(Number(a.contribution) > 0);
       let html = `<tr class="${besMode ? "bes-head" : ""}">
         <td><b>${esc(a.name)}</b><div class="muted small">${qty}${a.note ? (qty ? " · " : "") + esc(a.note) : ""}</div></td>
@@ -117,7 +122,7 @@
         <td class="num hide-sm">${noCost ? `<span class="muted small">katkı girilmedi</span>` : Fmt.tl(c)}</td>
         <td class="num ${noCost ? "" : Fmt.cls(pl)}">${noCost ? "—" : Fmt.tl(pl)}<div class="small">${!noCost && c > 0 ? Fmt.pct(pl / c) : ""}</div></td>
         <td class="num hide-sm muted small">${Fmt.date(a.updatedAt)}</td>
-        <td class="num"><div class="row-actions">${besMode ? `<button class="btn small" data-bes-ai="${a.id}" title="Bu BES hesabı için AI fon önerisi">✦ AI</button>` : ""}<button class="btn small" data-edit="${a.id}">Düzenle</button></div></td></tr>`;
+        <td class="num"><div class="row-actions">${besMode || polMode ? `<button class="btn small" data-bes-ai="${a.id}" title="${polMode ? "Bu poliçe için AI değerlendirmesi" : "Bu BES hesabı için AI fon önerisi"}">✦ AI</button>` : ""}<button class="btn small" data-edit="${a.id}">Düzenle</button></div></td></tr>`;
       if (besMode) {
         const b = Calc.bes(a);
         html += a.funds.slice().sort((x, y) => Calc.fundValue(y) - Calc.fundValue(x)).map((f) => {
@@ -140,12 +145,12 @@
     const b = e.target.closest("[data-edit]");
     if (b) {
       const a = D().assets.find((x) => x.id === b.dataset.edit);
-      return a.type === "bes" ? besModal(a) : assetModal(a);
+      return a.type === "bes" ? besModal(a) : a.type === "sigorta" ? policyModal(a) : assetModal(a);
     }
     const ai = e.target.closest("[data-bes-ai]");
     if (ai) {
       const a = D().assets.find((x) => x.id === ai.dataset.besAi);
-      const t = AI.TASKS.besAccount(a.name);
+      const t = a.type === "sigorta" ? AI.TASKS.policy(a.name) : AI.TASKS.besAccount(a.name);
       show("ai"); ask(t.prompt, { title: t.title, web: true });
     }
   });
@@ -154,6 +159,7 @@
   /* ---------- Modal yardımcıları ---------- */
   const modal = $("#modal"), mform = $("#modal-form");
   function openModal(html, onSubmit) {
+    mform.oninput = null; mform.onchange = null;
     mform.innerHTML = html;
     mform.onsubmit = (e) => {
       const action = e.submitter?.value;
@@ -197,10 +203,10 @@
       Store.upsert("assets", item); refresh(); toast(edit ? "Varlık güncellendi" : "Varlık eklendi");
     });
     const sync = () => {
-      if ($("#f-type").value === "bes" && !edit) {
-        // BES hesapları fon bazında ayrı düzenleyicide yönetilir
-        const name = $("input[name=name]", mform).value;
-        modal.close(); besModal(null, name); return;
+      if (["bes", "sigorta"].includes($("#f-type").value) && !edit) {
+        // BES hesapları ve sigorta poliçeleri kendi düzenleyicilerinde yönetilir
+        const name = $("input[name=name]", mform).value, t = $("#f-type").value;
+        modal.close(); (t === "bes" ? besModal : policyModal)(null, name); return;
       }
       const mode = T[$("#f-type").value].mode;
       $$("[data-adet]", mform).forEach((l) => { l.hidden = mode !== "adet"; $("input", l).required = mode === "adet" && $("input", l).name !== "unitCost"; });
@@ -289,6 +295,82 @@
       $(".fund-edit:last-child [data-f=code]", box).focus(); updateTotals();
     });
     updateTotals();
+  }
+
+  /* ---------- Birikimli hayat sigortası ---------- */
+  const CURRENCIES = { USD: "USD", EUR: "EUR", TRY: "TL" };
+  const BASIS_LABEL = { paid: "ödenen primler", surrender: "şirketin bildirdiği iştira", schedule: "kesinti tablosuna göre çıkış değeri" };
+  const parseSchedule = (s) => String(s || "").split(/[,;\s]+/).map((x) => x.replace("%", "").trim()).filter((x) => x !== "" && isFinite(+x)).map(Number);
+  const fmtFx = (v, cur) => (Fmt.masked ? `${cur} ••••` : `${new Intl.NumberFormat("tr-TR", { maximumFractionDigits: 2 }).format(v || 0)} ${CURRENCIES[cur] || cur}`);
+
+  function policyModal(a, presetName = "") {
+    const edit = !!a, st = D().settings;
+    a = a || { name: presetName, insurer: "", product: "", startDate: "", termYears: 12, currency: "USD", monthlyPremium: "", bonusPct: 10, paidCountOverride: "", paidCountDate: "", surrenderSchedule: [], valueBasis: "surrender", surrenderValue: "", surrenderDate: "", paidTry: "", note: "" };
+    const opts = Object.entries(CURRENCIES).map(([k, v]) => `<option value="${k}" ${k === a.currency ? "selected" : ""}>${v}</option>`).join("");
+    openModal(`
+      <h2>${edit ? "Sigorta Poliçesini Düzenle" : "Yeni Birikimli Hayat Sigortası"}</h2>
+      <label>Poliçe adı<input name="name" required value="${esc(a.name)}" placeholder="Örn: QNB Hayat Poliçe 1"></label>
+      <label>Sigorta şirketi<input name="insurer" value="${esc(a.insurer || "")}" placeholder="Örn: QNB Sigorta"></label>
+      <label class="full">Ürün<input name="product" value="${esc(a.product || "")}" placeholder="Örn: Akıllı Hayat Sigortası Plus"></label>
+      <label>Başlangıç tarihi (ilk prim)<input name="startDate" type="date" required value="${a.startDate || ""}"></label>
+      <label>Vade (yıl)<input name="termYears" type="number" step="1" min="1" required value="${a.termYears}"></label>
+      <label>Para birimi<select name="currency" id="p-cur">${opts}</select></label>
+      <label>Aylık prim (poliçe para birimiyle)<input name="monthlyPremium" type="number" step="any" min="0" required value="${a.monthlyPremium}"></label>
+      <label>Vade sonu ek ödeme (%)<input name="bonusPct" type="number" step="any" value="${a.bonusPct}"></label>
+      <label id="p-rate-wrap">Güncel kur (TL)<input name="rate" id="p-rate" type="number" step="any" min="0" value="${Calc.fxRate(a.currency || "USD") || ""}"></label>
+      <p class="hint">Kur Ayarlar'daki döviz kurunu da günceller; tüm poliçeler aynı kuru kullanır.</p>
+      <label>Ödenen prim sayısı (boşsa otomatik)<input name="paidCountOverride" type="number" step="1" min="0" value="${a.paidCountOverride || ""}" placeholder="Başlangıçtan bugüne"></label>
+      <label>…şu tarih itibarıyla<input name="paidCountDate" type="date" value="${a.paidCountDate || ""}"></label>
+      <p class="hint">Prim sayısını elle girerseniz bu tarihten sonra her ay otomatik bir prim eklenir.</p>
+      <label class="full">Erken çıkış kesinti oranları (%; poliçe yılı sırasıyla, son değer sonraki yıllar için)
+        <input name="surrenderSchedule" value="${(a.surrenderSchedule || []).join(", ")}" placeholder="Örn: 100, 50, 45, 40, 35, 30, 25, 20, 15, 10, 0"></label>
+      <label>Portföyde değerleme
+        <select name="valueBasis">
+          <option value="surrender" ${a.valueBasis !== "paid" ? "selected" : ""}>Erken çıkış (iştira) değeri</option>
+          <option value="paid" ${a.valueBasis === "paid" ? "selected" : ""}>Ödenen primler</option>
+        </select></label>
+      <label>Ödediğiniz toplam TL (isteğe bağlı)<input name="paidTry" type="number" step="any" min="0" value="${a.paidTry || ""}" placeholder="Kâr/zarar için"></label>
+      <label>Şirketin bildirdiği iştira değeri<input name="surrenderValue" type="number" step="any" min="0" value="${a.surrenderValue || ""}" placeholder="Boşsa kesinti tablosundan"></label>
+      <label>İştira değeri tarihi<input name="surrenderDate" type="date" value="${a.surrenderDate || ""}"></label>
+      <div class="full policy-preview" id="p-preview"></div>
+      <label class="full">Not (isteğe bağlı)<input name="note" value="${esc(a.note || "")}"></label>
+      <div class="actions">${edit ? `<button class="btn danger" value="delete" formnovalidate>Sil</button><span class="spacer"></span>` : ""}${cancelBtn}<button class="btn primary" value="save">Kaydet</button></div>
+    `, (fd, action) => {
+      if (action === "delete") { if (confirm(`“${a.name}” poliçesi silinsin mi?`)) { Store.remove("assets", a.id); refresh(); toast("Poliçe silindi"); } return; }
+      if (fd.currency !== "TRY" && +fd.rate > 0) st.fx = { ...(st.fx || {}), [fd.currency]: +fd.rate };
+      const item = {
+        id: a.id, type: "sigorta", name: fd.name.trim(), insurer: fd.insurer.trim(), product: fd.product.trim(), startDate: fd.startDate,
+        termYears: +fd.termYears || 0, currency: fd.currency, monthlyPremium: +fd.monthlyPremium || 0, bonusPct: +fd.bonusPct || 0,
+        paidCountOverride: +fd.paidCountOverride || 0, paidCountDate: fd.paidCountOverride ? (fd.paidCountDate || Store.today()) : "",
+        surrenderSchedule: parseSchedule(fd.surrenderSchedule), valueBasis: fd.valueBasis, paidTry: +fd.paidTry || 0,
+        surrenderValue: +fd.surrenderValue || 0, surrenderDate: fd.surrenderDate || "", note: fd.note.trim(),
+        quantity: 1, unitCost: 0, unitPrice: 0,
+      };
+      Store.upsert("assets", item); fillSettings(); refresh(); toast(edit ? "Poliçe güncellendi" : "Poliçe eklendi");
+    });
+    const preview = () => {
+      const g = (n) => $(`[name=${n}]`, mform).value;
+      const cur = g("currency");
+      $("#p-rate-wrap").hidden = cur === "TRY";
+      const tmp = { startDate: g("startDate"), termYears: +g("termYears"), currency: cur, monthlyPremium: +g("monthlyPremium"), bonusPct: +g("bonusPct"),
+        paidCountOverride: +g("paidCountOverride"), paidCountDate: g("paidCountDate"), surrenderValue: +g("surrenderValue"),
+        surrenderSchedule: parseSchedule(g("surrenderSchedule")), valueBasis: g("valueBasis") };
+      const rate = cur === "TRY" ? 1 : +g("rate") || Calc.fxRate(cur);
+      const p = Calc.policy(tmp);
+      const tl = (v) => Fmt.tl(v * rate);
+      $("#p-preview").innerHTML = !tmp.monthlyPremium || !tmp.termYears ? `<span class="muted small">Aylık prim ve vadeyi girince özet burada görünür.</span>` : `
+        <div class="goal-stats">
+          <div><span>Ödenen prim</span><b>${p.paid} / ${p.n} ay</b></div>
+          <div><span>Ödenen toplam</span><b>${fmtFx(p.paidFx, cur)}</b> <span class="muted">≈ ${tl(p.paidFx)}</span></div>
+          <div><span>Vade tarihi</span><b>${p.maturityDate ? Fmt.date(p.maturityDate) : "—"}</b></div>
+          <div><span>Vadede alınacak</span><b>${fmtFx(p.maturityFx, cur)}</b> <span class="muted">≈ ${tl(p.maturityFx)} (bugünkü kurla)</span></div>
+          <div><span>Yıllık getiri (${CURRENCIES[cur]} bazında)</span><b>${Fmt.pct(p.irr, 2)}</b></div>
+          <div><span>Erken çıkış değeri${p.deductionPct != null ? ` (${p.policyYear}. yıl, %${p.deductionPct} kesinti)` : ""}</span><b>${p.surrender != null ? fmtFx(p.surrender, cur) : "—"}</b>${p.surrender != null ? ` <span class="muted">≈ ${tl(p.surrender)}</span>` : ""}</div>
+          <div><span>Kesintinin düşeceği tarih</span><b>${p.nextDrop ? `${Fmt.date(p.nextDrop.date)} → %${p.nextDrop.pct}` : "—"}</b></div>
+          <div><span>Portföye yansıyan değer</span><b>${tl(p.valueFx)}</b> <span class="muted">(${BASIS_LABEL[p.basis]})</span></div>
+        </div>`;
+    };
+    mform.oninput = preview; mform.onchange = preview; preview();
   }
 
   /* ---------- Hedefler ---------- */
@@ -480,7 +562,15 @@
           lines.push(`  - ${f.code || ""} ${f.name || ""} · ${Store.FUND_CATEGORIES[f.category]?.label || "Diğer"} · ${Store.BES_SUBACCOUNTS[f.sub]}: ${Fmt.tl(Calc.fundValue(f))} (${Fmt.pctPlain(b.total ? Calc.fundValue(f) / b.total : 0)})`));
       }
     }
-    const ranked = d.assets.filter((a) => Calc.cost(a) > 0 && !(Calc.isBes(a) && !(Number(a.contribution) > 0))).map((a) => ({ a, r: (Calc.value(a) - Calc.cost(a)) / Calc.cost(a) })).sort((x, y) => y.r - x.r);
+    const policies = d.assets.filter(Calc.isPolicy);
+    if (policies.length) {
+      lines.push("", `## Birikimli Hayat Sigortaları`);
+      for (const a of policies) {
+        const p = Calc.policy(a);
+        lines.push(`- **${a.name}**${a.insurer ? ` (${a.insurer})` : ""}: ${p.paid}/${p.n} prim ödendi, ödenen ${fmtFx(p.paidFx, p.cur)} · portföy değeri ${Fmt.tl(p.valueTry)} (${BASIS_LABEL[p.basis]})${p.deductionPct != null ? ` · ${p.policyYear}. yıl çıkış kesintisi %${p.deductionPct}` : ""} · vadede ${fmtFx(p.maturityFx, p.cur)}${p.maturityDate ? ` (${Fmt.date(p.maturityDate)})` : ""}, yıllık ${Fmt.pct(p.irr, 2)} ${p.cur}`);
+      }
+    }
+    const ranked = d.assets.filter((a) => Calc.cost(a) > 0 && !Calc.isPolicy(a) && !(Calc.isBes(a) && !(Number(a.contribution) > 0))).map((a) => ({ a, r: (Calc.value(a) - Calc.cost(a)) / Calc.cost(a) })).sort((x, y) => y.r - x.r);
     if (ranked.length) {
       const arrow = (r) => (r >= 0 ? "▲" : "▼");
       lines.push("", `## Performans (alıştan bu yana)`, `**En iyi:**`);
@@ -531,6 +621,8 @@
     const f = $("#settings-form"), st = D().settings;
     for (const k of ["inflation", "riskProfile", "monthlyExpense", "monthlySaving", "age", "horizon", "model"]) if (f.elements[k]) f.elements[k].value = st[k] ?? "";
     f.elements.anonymize.checked = !!st.anonymize;
+    f.elements.fxUSD.value = st.fx?.USD || "";
+    f.elements.fxEUR.value = st.fx?.EUR || "";
     f.elements.apiKey.value = Store.getApiKey();
     f.elements.rememberKey.checked = Store.isKeyRemembered();
   }
@@ -545,6 +637,7 @@
     st.horizon = +f.elements.horizon.value || null;
     st.model = f.elements.model.value;
     st.anonymize = f.elements.anonymize.checked;
+    st.fx = { ...(st.fx || {}), USD: +f.elements.fxUSD.value || 0, EUR: +f.elements.fxEUR.value || 0 };
     Store.setApiKey(f.elements.apiKey.value.trim(), f.elements.rememberKey.checked);
     Store.save(); refresh();
     $("#settings-saved").textContent = "Kaydedildi ✓"; setTimeout(() => ($("#settings-saved").textContent = ""), 2000);
