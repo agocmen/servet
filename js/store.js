@@ -15,6 +15,7 @@ const Store = (() => {
     doviz:       { label: "Döviz",            mode: "adet",  risk: 2, hedge: true  },
     kripto:      { label: "Kripto",           mode: "adet",  risk: 4, hedge: true  },
     gayrimenkul: { label: "Gayrimenkul",      mode: "tutar", risk: 2, hedge: true  },
+    sigorta:     { label: "Birikimli Hayat Sigortası", mode: "sigorta", risk: 1, hedge: true },
     diger:       { label: "Diğer",            mode: "tutar", risk: 2, hedge: false },
   };
 
@@ -42,10 +43,13 @@ const Store = (() => {
     settings: {
       inflation: 30, riskProfile: "dengeli", monthlyExpense: 0, monthlySaving: 0,
       age: null, horizon: 10, model: "claude-opus-5-5", anonymize: false,
+      fx: { USD: 0, EUR: 0 }, // güncel kurlar (TL), elle girilir — döviz bazlı poliçeler kullanır
     },
     assets: [],     // {id,name,type,quantity,unitCost,unitPrice,note,createdAt,updatedAt}
                     // BES: {type:'bes', institution, contract, startDate, contribution, includeState,
                     //       funds:[{id, code, name, sub:'serbest'|'devlet', category, units, price}]}
+                    // Sigorta: {type:'sigorta', insurer, startDate, termYears, currency:'USD'|'EUR'|'TRY',
+                    //       monthlyPremium, bonusPct, paidCountOverride, surrenderValue, surrenderDate, paidTry}
     goals: [],      // {id,name,kind,target,annualExpense,swr,targetDate,useWholePortfolio,currentAmount,monthly,expectedReturn}
     snapshots: [],  // {date:'YYYY-MM-DD', total, cost, byType:{}}
     aiNotes: [],    // {id,date,kind,title,content}
@@ -58,7 +62,7 @@ const Store = (() => {
     return {
       ...base, ...d,
       version: SCHEMA_VERSION,
-      settings: { ...base.settings, ...(d.settings || {}) },
+      settings: { ...base.settings, ...(d.settings || {}), fx: { ...base.settings.fx, ...((d.settings || {}).fx || {}) } },
       assets: Array.isArray(d.assets) ? d.assets : [],
       goals: Array.isArray(d.goals) ? d.goals : [],
       snapshots: Array.isArray(d.snapshots) ? d.snapshots : [],
