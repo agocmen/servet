@@ -10,13 +10,32 @@ const Store = (() => {
     mevduat:     { label: "Banka / Mevduat",  mode: "tutar", risk: 1, hedge: false },
     fon:         { label: "Yatırım Fonu",     mode: "adet",  risk: 2, hedge: false },
     hisse:       { label: "Hisse Senedi",     mode: "adet",  risk: 3, hedge: true  },
-    bes:         { label: "BES",              mode: "tutar", risk: 2, hedge: false },
+    bes:         { label: "BES / OKS",        mode: "bes",   risk: 2, hedge: false },
     altin:       { label: "Altın",            mode: "adet",  risk: 2, hedge: true  },
     doviz:       { label: "Döviz",            mode: "adet",  risk: 2, hedge: true  },
     kripto:      { label: "Kripto",           mode: "adet",  risk: 4, hedge: true  },
     gayrimenkul: { label: "Gayrimenkul",      mode: "tutar", risk: 2, hedge: true  },
     diger:       { label: "Diğer",            mode: "tutar", risk: 2, hedge: false },
   };
+
+  /* BES fon kategorileri: risk (1–4, varlık türleriyle aynı ölçek) ve enflasyon koruması */
+  const FUND_CATEGORIES = {
+    baslangic:  { label: "Başlangıç (OKS)",           risk: 1, hedge: false },
+    para:       { label: "Para piyasası",             risk: 1, hedge: false },
+    borclanma:  { label: "Borçlanma araçları",        risk: 1, hedge: false },
+    katki:      { label: "Katkı (devlet katkısı) fonu", risk: 1, hedge: false },
+    katilim:    { label: "Katılım",                   risk: 2, hedge: false },
+    karma:      { label: "Karma / Dengeli",           risk: 2, hedge: false },
+    fonsepeti:  { label: "Fon sepeti",                risk: 2, hedge: false },
+    kiymetli:   { label: "Altın / Kıymetli maden",    risk: 2, hedge: true  },
+    yabanci:    { label: "Yabancı / Döviz bazlı",     risk: 2, hedge: true  },
+    degisken:   { label: "Değişken / Agresif",        risk: 3, hedge: true  },
+    hisse:      { label: "Hisse senedi",              risk: 3, hedge: true  },
+    endeks:     { label: "Endeks",                    risk: 3, hedge: true  },
+    diger:      { label: "Diğer",                     risk: 2, hedge: false },
+  };
+  const BES_SUBACCOUNTS = { serbest: "Serbest hesap", devlet: "Devlet katkısı" };
+  const BES_CONTRACTS = { bireysel: "Bireysel", otomatik: "Otomatik Katılım (OKS)", grup: "Grup / İşveren" };
 
   const defaults = () => ({
     version: SCHEMA_VERSION,
@@ -25,6 +44,8 @@ const Store = (() => {
       age: null, horizon: 10, model: "claude-opus-5-5", anonymize: false,
     },
     assets: [],     // {id,name,type,quantity,unitCost,unitPrice,note,createdAt,updatedAt}
+                    // BES: {type:'bes', institution, contract, startDate, contribution, includeState,
+                    //       funds:[{id, code, name, sub:'serbest'|'devlet', category, units, price}]}
     goals: [],      // {id,name,kind,target,annualExpense,swr,targetDate,useWholePortfolio,currentAmount,monthly,expectedReturn}
     snapshots: [],  // {date:'YYYY-MM-DD', total, cost, byType:{}}
     aiNotes: [],    // {id,date,kind,title,content}
@@ -118,11 +139,31 @@ const Store = (() => {
     return JSON.stringify({ ...data, exportedAt: new Date().toISOString() }, null, 2);
   }
 
-  function importJSON(text) {
+  function importJSON(text) { // tüm veriyi değiştirir
     const parsed = JSON.parse(text);
     if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.assets)) throw new Error("Geçersiz yedek dosyası");
     data = migrate(parsed);
     save();
+  }
+
+  /* Mevcut verilere dokunmadan dosyadan varlık ekler (aynı id veya aynı ad+tür varsa atlar). */
+  function mergeAssets(text) {
+    const parsed = JSON.parse(text);
+    const incoming = Array.isArray(parsed) ? parsed : parsed && Array.isArray(parsed.assets) ? parsed.assets : null;
+    if (!incoming) throw new Error("Dosyada varlık listesi bulunamadı");
+    const key = (a) => `${a.type}|${String(a.name || "").trim().toLocaleLowerCase("tr")}`;
+    const ids = new Set(data.assets.map((a) => a.id)), keys = new Set(data.assets.map(key));
+    const now = new Date().toISOString();
+    const added = [], skipped = [];
+    for (const a of incoming) {
+      if (!a || !a.type || !a.name || !ASSET_TYPES[a.type]) { skipped.push(a && a.name || "?"); continue; }
+      if ((a.id && ids.has(a.id)) || keys.has(key(a))) { skipped.push(a.name); continue; }
+      const item = { ...a, id: a.id || uid(), createdAt: a.createdAt || now, updatedAt: now };
+      if (Array.isArray(item.funds)) item.funds = item.funds.map((f) => ({ ...f, id: f.id || uid() }));
+      data.assets.push(item); ids.add(item.id); keys.add(key(item)); added.push(item.name);
+    }
+    if (added.length) save();
+    return { added, skipped };
   }
 
   function reset() { data = defaults(); save(); }
@@ -140,7 +181,7 @@ const Store = (() => {
   function isKeyRemembered() { try { return !!localStorage.getItem(KEY_API); } catch (_) { return false; } }
 
   return {
-    ASSET_TYPES, load, save, setData, onChange, migrate, get data() { return data; }, upsert, remove, snapshot, addAiNote,
-    exportJSON, exportObject, importJSON, reset, getApiKey, setApiKey, isKeyRemembered, today, uid,
+    ASSET_TYPES, FUND_CATEGORIES, BES_SUBACCOUNTS, BES_CONTRACTS, load, save, setData, onChange, migrate, get data() { return data; }, upsert, remove, snapshot, addAiNote,
+    exportJSON, exportObject, importJSON, mergeAssets, reset, getApiKey, setApiKey, isKeyRemembered, today, uid,
   };
 })();
