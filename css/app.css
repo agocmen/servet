@@ -212,6 +212,13 @@ dialog::backdrop { background: rgba(0,0,0,.45); }
 .icon-btn svg { width: 18px; height: 18px; display: block; }
 /* Gizlilik modunda AI metinleri (tutar içerebilir) bulanıklaştırılır */
 body.masked .msg.assistant .md, body.masked .saved-item .md, body.masked #report-ai-out { filter: blur(6px); user-select: none; }
+body.masked #report-ai-out:has(.manual) { filter: none; user-select: auto; }
+/* API anahtarı olmadan Claude.ai paneli */
+.manual { display: grid; gap: 8px; }
+.manual p { margin: 0; }
+.manual details textarea { margin-top: 6px; }
+.manual details .btn { margin-top: 6px; }
+.manual-prompt { font-family: ui-monospace, Consolas, monospace; font-size: 0.75rem; }
 
 .drive-status { display: flex; align-items: center; gap: 8px; margin: 12px 0; font-size: 0.9rem; }
 .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); flex-shrink: 0; }
