@@ -13,7 +13,7 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <title>Servet Yöneticim</title>
-  <link rel="stylesheet" href="css/app.css?v=202611291824">
+  <link rel="stylesheet" href="css/app.css?v=202611291851">
 </head>
 <body>
   <div class="app">
@@ -73,7 +73,7 @@
         <div class="card">
           <div class="toolbar">
             <select id="asset-filter" aria-label="Tür filtresi"></select>
-            <span class="muted small">Tüm tutarlar TL cinsindendir. Döviz/altın gibi varlıklar için güncel TL fiyatını girin.</span>
+            <span class="muted small">Fon, BES, altın ve BIST hisse fiyatları otomatik güncellenir (etikette kaynak ve tarih). Diğer varlıklar için güncel TL değerini girin.</span>
           </div>
           <div class="table-wrap"><table class="table" id="asset-table"></table></div>
         </div>
@@ -180,7 +180,8 @@
           <div class="full fx-box">
             <div><b>Döviz kurları (TCMB)</b> <span class="muted small">— otomatik, döviz alış kuru</span></div>
             <div id="fx-info" class="small"></div>
-            <button type="button" class="btn small" id="fx-refresh">Kurları yenile</button>
+            <button type="button" class="btn small" id="fx-refresh">Kurları ve fiyatları yenile</button>
+            <div class="full small" style="flex-basis:100%"><b>Otomatik fiyatlar</b> <span class="muted">— gayriresmî ücretsiz kaynaklar; alınamazsa son bilinen fiyat kullanılır</span><div id="price-info" class="muted" style="margin-top:4px"></div></div>
           </div>
 
           <h2 class="full">AI Ayarları</h2>
@@ -235,13 +236,14 @@
   <div id="toast" class="toast" hidden></div>
   <button id="sync-chip" class="sync-chip" type="button" hidden></button>
 
-  <script src="js/config.js?v=202611291824"></script>
-  <script src="js/store.js?v=202611291824"></script>
-  <script src="js/rates.js?v=202611291824"></script>
-  <script src="js/calc.js?v=202611291824"></script>
-  <script src="js/charts.js?v=202611291824"></script>
-  <script src="js/ai.js?v=202611291824"></script>
-  <script src="js/drive.js?v=202611291824"></script>
-  <script src="js/app.js?v=202611291824"></script>
+  <script src="js/config.js?v=202611291851"></script>
+  <script src="js/store.js?v=202611291851"></script>
+  <script src="js/rates.js?v=202611291851"></script>
+  <script src="js/prices.js?v=202611291851"></script>
+  <script src="js/calc.js?v=202611291851"></script>
+  <script src="js/charts.js?v=202611291851"></script>
+  <script src="js/ai.js?v=202611291851"></script>
+  <script src="js/drive.js?v=202611291851"></script>
+  <script src="js/app.js?v=202611291851"></script>
 </body>
 </html>
