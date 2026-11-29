@@ -1,474 +1,474 @@
 {
-    "kaynak":  "Yahoo Finance (BIST, gayriresmi)",
-    "tarih":  "2026-11-27",
-    "hisseler":  {
-                     "AEFES":  {
-                                   "fiyat":  15.43,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "AGHOL":  {
-                                   "fiyat":  24.14,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "AGROT":  {
-                                   "fiyat":  1.06,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "AHGAZ":  {
-                                   "fiyat":  42.22,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "AKBNK":  {
-                                   "fiyat":  59.95,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "AKFYE":  {
-                                   "fiyat":  2.69,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "AKSA":  {
-                                  "fiyat":  11.42,
-                                  "tarih":  "2026-11-27"
-                              },
-                     "AKSEN":  {
-                                   "fiyat":  63.7,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ALARK":  {
-                                   "fiyat":  105.2,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ALBRK":  {
-                                   "fiyat":  7.85,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ALFAS":  {
-                                   "fiyat":  22.1,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ALTNY":  {
-                                   "fiyat":  10.21,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ANSGR":  {
-                                   "fiyat":  20.74,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ARCLK":  {
-                                   "fiyat":  63.7,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ASELS":  {
-                                   "fiyat":  332,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ASTOR":  {
-                                   "fiyat":  160.9,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "AVPGY":  {
-                                   "fiyat":  46.3,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "BANVT":  {
-                                   "fiyat":  100,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "BERA":  {
-                                  "fiyat":  9.42,
-                                  "tarih":  "2026-11-27"
-                              },
-                     "BIMAS":  {
-                                   "fiyat":  370.75,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "BINHO":  {
-                                   "fiyat":  3.65,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "BJKAS":  {
-                                   "fiyat":  1.16,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "BRSAN":  {
-                                   "fiyat":  668.5,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "BRYAT":  {
-                                   "fiyat":  1134,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "BSOKE":  {
-                                   "fiyat":  6.9,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "BTCIM":  {
-                                   "fiyat":  1.82,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "CANTE":  {
-                                   "fiyat":  0.9,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "CCOLA":  {
-                                   "fiyat":  76.6,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "CIMSA":  {
-                                   "fiyat":  39.02,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "CLEBI":  {
-                                   "fiyat":  1213,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "CVKMD":  {
-                                   "fiyat":  11.85,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "CWENE":  {
-                                   "fiyat":  19.05,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "DEVA":  {
-                                  "fiyat":  67.6,
-                                  "tarih":  "2026-11-27"
-                              },
-                     "DOAS":  {
-                                  "fiyat":  114,
-                                  "tarih":  "2026-11-27"
-                              },
-                     "DOHOL":  {
-                                   "fiyat":  14.95,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "DSTKF":  {
-                                   "fiyat":  82,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ECILC":  {
-                                   "fiyat":  45.68,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "EGEEN":  {
-                                   "fiyat":  4380,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "EKGYO":  {
-                                   "fiyat":  16.51,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ENERY":  {
-                                   "fiyat":  14.36,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ENJSA":  {
-                                   "fiyat":  108.7,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ENKAI":  {
-                                   "fiyat":  78,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ENTRA":  {
-                                   "fiyat":  4.6,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "EREGL":  {
-                                   "fiyat":  30.6,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "EUPWR":  {
-                                   "fiyat":  32.36,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "FENER":  {
-                                   "fiyat":  1.94,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "FROTO":  {
-                                   "fiyat":  68.25,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "GARAN":  {
-                                   "fiyat":  138.1,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "GESAN":  {
-                                   "fiyat":  31.32,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "GLRMK":  {
-                                   "fiyat":  115.5,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "GOLTS":  {
-                                   "fiyat":  217.1,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "GRSEL":  {
-                                   "fiyat":  236.5,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "GRTHO":  {
-                                   "fiyat":  55.45,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "GSRAY":  {
-                                   "fiyat":  0.68,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "GUBRF":  {
-                                   "fiyat":  286.5,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "HALKB":  {
-                                   "fiyat":  37.64,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "HEKTS":  {
-                                   "fiyat":  1.56,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "INDES":  {
-                                   "fiyat":  8.05,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ISCTR":  {
-                                   "fiyat":  11.81,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ISMEN":  {
-                                   "fiyat":  25.22,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "IZENR":  {
-                                   "fiyat":  3.6,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "KAREL":  {
-                                   "fiyat":  3.87,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "KCAER":  {
-                                   "fiyat":  10.41,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "KCHOL":  {
-                                   "fiyat":  189.4,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "KONTR":  {
-                                   "fiyat":  2.2,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "KONYA":  {
-                                   "fiyat":  2797.5,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "KRDMD":  {
-                                   "fiyat":  36.38,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "KTLEV":  {
-                                   "fiyat":  8.01,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "KUYAS":  {
-                                   "fiyat":  10.13,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "LIDER":  {
-                                   "fiyat":  5,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "LMKDC":  {
-                                   "fiyat":  20.2,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "LOGO":  {
-                                  "fiyat":  118.4,
-                                  "tarih":  "2026-11-27"
-                              },
-                     "MAGEN":  {
-                                   "fiyat":  3.35,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "MAVI":  {
-                                  "fiyat":  31.7,
-                                  "tarih":  "2026-11-27"
-                              },
-                     "MGROS":  {
-                                   "fiyat":  410.25,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "MIATK":  {
-                                   "fiyat":  21.54,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "MPARK":  {
-                                   "fiyat":  433.25,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "NETAS":  {
-                                   "fiyat":  45.4,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "OBAMS":  {
-                                   "fiyat":  3.13,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ODAS":  {
-                                  "fiyat":  4.07,
-                                  "tarih":  "2026-11-27"
-                              },
-                     "OTKAR":  {
-                                   "fiyat":  304,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "OYAKC":  {
-                                   "fiyat":  18.63,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "PASEU":  {
-                                   "fiyat":  24,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "PATEK":  {
-                                   "fiyat":  7.96,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "PETKM":  {
-                                   "fiyat":  15.51,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "PGSUS":  {
-                                   "fiyat":  152.6,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "QUAGR":  {
-                                   "fiyat":  1.4,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "RALYH":  {
-                                   "fiyat":  4.78,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "REEDR":  {
-                                   "fiyat":  2.12,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "SAHOL":  {
-                                   "fiyat":  75.6,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "SASA":  {
-                                  "fiyat":  1.45,
-                                  "tarih":  "2026-11-27"
-                              },
-                     "SELEC":  {
-                                   "fiyat":  88.9,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "SISE":  {
-                                  "fiyat":  31.9,
-                                  "tarih":  "2026-11-27"
-                              },
-                     "SKBNK":  {
-                                   "fiyat":  3.22,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "SMRTG":  {
-                                   "fiyat":  4.01,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "SNGYO":  {
-                                   "fiyat":  2.33,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "SOKM":  {
-                                  "fiyat":  39.24,
-                                  "tarih":  "2026-11-27"
-                              },
-                     "TABGD":  {
-                                   "fiyat":  176.1,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "TAVHL":  {
-                                   "fiyat":  287.75,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "TCELL":  {
-                                   "fiyat":  89.4,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "THYAO":  {
-                                   "fiyat":  314,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "TKFEN":  {
-                                   "fiyat":  189.2,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "TOASO":  {
-                                   "fiyat":  255.25,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "TRENJ":  {
-                                   "fiyat":  70.4,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "TRMET":  {
-                                   "fiyat":  101.4,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "TSKB":  {
-                                  "fiyat":  9.41,
-                                  "tarih":  "2026-11-27"
-                              },
-                     "TTKOM":  {
-                                   "fiyat":  45.88,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "TTRAK":  {
-                                   "fiyat":  318,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "TUKAS":  {
-                                   "fiyat":  1.79,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "TUPRS":  {
-                                   "fiyat":  330,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "TURSG":  {
-                                   "fiyat":  2.81,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ULKER":  {
-                                   "fiyat":  64.65,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "VAKBN":  {
-                                   "fiyat":  30.3,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "VESTL":  {
-                                   "fiyat":  12.45,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "YEOTK":  {
-                                   "fiyat":  26.26,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "YKBNK":  {
-                                   "fiyat":  32.92,
-                                   "tarih":  "2026-11-27"
-                               },
-                     "ZOREN":  {
-                                   "fiyat":  1.32,
-                                   "tarih":  "2026-11-27"
-                               }
-                 }
+  "kaynak": "Yahoo Finance (BIST, gayriresmi)",
+  "tarih": "2026-11-27",
+  "hisseler": {
+    "AEFES": {
+      "fiyat": 15.43,
+      "tarih": "2026-11-27"
+    },
+    "AGHOL": {
+      "fiyat": 24.14,
+      "tarih": "2026-11-27"
+    },
+    "AGROT": {
+      "fiyat": 1.06,
+      "tarih": "2026-11-27"
+    },
+    "AHGAZ": {
+      "fiyat": 42.22,
+      "tarih": "2026-11-27"
+    },
+    "AKBNK": {
+      "fiyat": 59.95,
+      "tarih": "2026-11-27"
+    },
+    "AKFYE": {
+      "fiyat": 2.69,
+      "tarih": "2026-11-27"
+    },
+    "AKSA": {
+      "fiyat": 11.42,
+      "tarih": "2026-11-27"
+    },
+    "AKSEN": {
+      "fiyat": 63.7,
+      "tarih": "2026-11-27"
+    },
+    "ALARK": {
+      "fiyat": 105.2,
+      "tarih": "2026-11-27"
+    },
+    "ALBRK": {
+      "fiyat": 7.85,
+      "tarih": "2026-11-27"
+    },
+    "ALFAS": {
+      "fiyat": 22.1,
+      "tarih": "2026-11-27"
+    },
+    "ALTNY": {
+      "fiyat": 10.21,
+      "tarih": "2026-11-27"
+    },
+    "ANSGR": {
+      "fiyat": 20.74,
+      "tarih": "2026-11-27"
+    },
+    "ARCLK": {
+      "fiyat": 63.7,
+      "tarih": "2026-11-27"
+    },
+    "ASELS": {
+      "fiyat": 332.0,
+      "tarih": "2026-11-27"
+    },
+    "ASTOR": {
+      "fiyat": 160.9,
+      "tarih": "2026-11-27"
+    },
+    "AVPGY": {
+      "fiyat": 46.3,
+      "tarih": "2026-11-27"
+    },
+    "BANVT": {
+      "fiyat": 100.0,
+      "tarih": "2026-11-27"
+    },
+    "BERA": {
+      "fiyat": 9.42,
+      "tarih": "2026-11-27"
+    },
+    "BIMAS": {
+      "fiyat": 370.75,
+      "tarih": "2026-11-27"
+    },
+    "BINHO": {
+      "fiyat": 3.65,
+      "tarih": "2026-11-27"
+    },
+    "BJKAS": {
+      "fiyat": 1.16,
+      "tarih": "2026-11-27"
+    },
+    "BRSAN": {
+      "fiyat": 668.5,
+      "tarih": "2026-11-27"
+    },
+    "BRYAT": {
+      "fiyat": 1134.0,
+      "tarih": "2026-11-27"
+    },
+    "BSOKE": {
+      "fiyat": 6.9,
+      "tarih": "2026-11-27"
+    },
+    "BTCIM": {
+      "fiyat": 1.82,
+      "tarih": "2026-11-27"
+    },
+    "CANTE": {
+      "fiyat": 0.9,
+      "tarih": "2026-11-27"
+    },
+    "CCOLA": {
+      "fiyat": 76.6,
+      "tarih": "2026-11-27"
+    },
+    "CIMSA": {
+      "fiyat": 39.02,
+      "tarih": "2026-11-27"
+    },
+    "CLEBI": {
+      "fiyat": 1213.0,
+      "tarih": "2026-11-27"
+    },
+    "CVKMD": {
+      "fiyat": 11.85,
+      "tarih": "2026-11-27"
+    },
+    "CWENE": {
+      "fiyat": 19.05,
+      "tarih": "2026-11-27"
+    },
+    "DEVA": {
+      "fiyat": 67.6,
+      "tarih": "2026-11-27"
+    },
+    "DOAS": {
+      "fiyat": 114.0,
+      "tarih": "2026-11-27"
+    },
+    "DOHOL": {
+      "fiyat": 14.95,
+      "tarih": "2026-11-27"
+    },
+    "DSTKF": {
+      "fiyat": 82.0,
+      "tarih": "2026-11-27"
+    },
+    "ECILC": {
+      "fiyat": 45.68,
+      "tarih": "2026-11-27"
+    },
+    "EGEEN": {
+      "fiyat": 4380.0,
+      "tarih": "2026-11-27"
+    },
+    "EKGYO": {
+      "fiyat": 16.51,
+      "tarih": "2026-11-27"
+    },
+    "ENERY": {
+      "fiyat": 14.36,
+      "tarih": "2026-11-27"
+    },
+    "ENJSA": {
+      "fiyat": 108.7,
+      "tarih": "2026-11-27"
+    },
+    "ENKAI": {
+      "fiyat": 78.0,
+      "tarih": "2026-11-27"
+    },
+    "ENTRA": {
+      "fiyat": 4.6,
+      "tarih": "2026-11-27"
+    },
+    "EREGL": {
+      "fiyat": 30.6,
+      "tarih": "2026-11-27"
+    },
+    "EUPWR": {
+      "fiyat": 32.36,
+      "tarih": "2026-11-27"
+    },
+    "FENER": {
+      "fiyat": 1.94,
+      "tarih": "2026-11-27"
+    },
+    "FROTO": {
+      "fiyat": 68.25,
+      "tarih": "2026-11-27"
+    },
+    "GARAN": {
+      "fiyat": 138.1,
+      "tarih": "2026-11-27"
+    },
+    "GESAN": {
+      "fiyat": 31.32,
+      "tarih": "2026-11-27"
+    },
+    "GLRMK": {
+      "fiyat": 115.5,
+      "tarih": "2026-11-27"
+    },
+    "GOLTS": {
+      "fiyat": 217.1,
+      "tarih": "2026-11-27"
+    },
+    "GRSEL": {
+      "fiyat": 236.5,
+      "tarih": "2026-11-27"
+    },
+    "GRTHO": {
+      "fiyat": 55.45,
+      "tarih": "2026-11-27"
+    },
+    "GSRAY": {
+      "fiyat": 0.68,
+      "tarih": "2026-11-27"
+    },
+    "GUBRF": {
+      "fiyat": 286.5,
+      "tarih": "2026-11-27"
+    },
+    "HALKB": {
+      "fiyat": 37.64,
+      "tarih": "2026-11-27"
+    },
+    "HEKTS": {
+      "fiyat": 1.56,
+      "tarih": "2026-11-27"
+    },
+    "INDES": {
+      "fiyat": 8.05,
+      "tarih": "2026-11-27"
+    },
+    "ISCTR": {
+      "fiyat": 11.81,
+      "tarih": "2026-11-27"
+    },
+    "ISMEN": {
+      "fiyat": 25.22,
+      "tarih": "2026-11-27"
+    },
+    "IZENR": {
+      "fiyat": 3.6,
+      "tarih": "2026-11-27"
+    },
+    "KAREL": {
+      "fiyat": 3.87,
+      "tarih": "2026-11-27"
+    },
+    "KCAER": {
+      "fiyat": 10.41,
+      "tarih": "2026-11-27"
+    },
+    "KCHOL": {
+      "fiyat": 189.4,
+      "tarih": "2026-11-27"
+    },
+    "KONTR": {
+      "fiyat": 2.2,
+      "tarih": "2026-11-27"
+    },
+    "KONYA": {
+      "fiyat": 2797.5,
+      "tarih": "2026-11-27"
+    },
+    "KRDMD": {
+      "fiyat": 36.38,
+      "tarih": "2026-11-27"
+    },
+    "KTLEV": {
+      "fiyat": 8.01,
+      "tarih": "2026-11-27"
+    },
+    "KUYAS": {
+      "fiyat": 10.13,
+      "tarih": "2026-11-27"
+    },
+    "LIDER": {
+      "fiyat": 5.0,
+      "tarih": "2026-11-27"
+    },
+    "LMKDC": {
+      "fiyat": 20.2,
+      "tarih": "2026-11-27"
+    },
+    "LOGO": {
+      "fiyat": 118.4,
+      "tarih": "2026-11-27"
+    },
+    "MAGEN": {
+      "fiyat": 3.35,
+      "tarih": "2026-11-27"
+    },
+    "MAVI": {
+      "fiyat": 31.7,
+      "tarih": "2026-11-27"
+    },
+    "MGROS": {
+      "fiyat": 410.25,
+      "tarih": "2026-11-27"
+    },
+    "MIATK": {
+      "fiyat": 21.54,
+      "tarih": "2026-11-27"
+    },
+    "MPARK": {
+      "fiyat": 433.25,
+      "tarih": "2026-11-27"
+    },
+    "NETAS": {
+      "fiyat": 45.4,
+      "tarih": "2026-11-27"
+    },
+    "OBAMS": {
+      "fiyat": 3.13,
+      "tarih": "2026-11-27"
+    },
+    "ODAS": {
+      "fiyat": 4.07,
+      "tarih": "2026-11-27"
+    },
+    "OTKAR": {
+      "fiyat": 304.0,
+      "tarih": "2026-11-27"
+    },
+    "OYAKC": {
+      "fiyat": 18.63,
+      "tarih": "2026-11-27"
+    },
+    "PASEU": {
+      "fiyat": 24.0,
+      "tarih": "2026-11-27"
+    },
+    "PATEK": {
+      "fiyat": 7.96,
+      "tarih": "2026-11-27"
+    },
+    "PETKM": {
+      "fiyat": 15.51,
+      "tarih": "2026-11-27"
+    },
+    "PGSUS": {
+      "fiyat": 152.6,
+      "tarih": "2026-11-27"
+    },
+    "QUAGR": {
+      "fiyat": 1.4,
+      "tarih": "2026-11-27"
+    },
+    "RALYH": {
+      "fiyat": 4.78,
+      "tarih": "2026-11-27"
+    },
+    "REEDR": {
+      "fiyat": 2.12,
+      "tarih": "2026-11-27"
+    },
+    "SAHOL": {
+      "fiyat": 75.6,
+      "tarih": "2026-11-27"
+    },
+    "SASA": {
+      "fiyat": 1.45,
+      "tarih": "2026-11-27"
+    },
+    "SELEC": {
+      "fiyat": 88.9,
+      "tarih": "2026-11-27"
+    },
+    "SISE": {
+      "fiyat": 31.9,
+      "tarih": "2026-11-27"
+    },
+    "SKBNK": {
+      "fiyat": 3.22,
+      "tarih": "2026-11-27"
+    },
+    "SMRTG": {
+      "fiyat": 4.01,
+      "tarih": "2026-11-27"
+    },
+    "SNGYO": {
+      "fiyat": 2.33,
+      "tarih": "2026-11-27"
+    },
+    "SOKM": {
+      "fiyat": 39.24,
+      "tarih": "2026-11-27"
+    },
+    "TABGD": {
+      "fiyat": 176.1,
+      "tarih": "2026-11-27"
+    },
+    "TAVHL": {
+      "fiyat": 287.75,
+      "tarih": "2026-11-27"
+    },
+    "TCELL": {
+      "fiyat": 89.4,
+      "tarih": "2026-11-27"
+    },
+    "THYAO": {
+      "fiyat": 314.0,
+      "tarih": "2026-11-27"
+    },
+    "TKFEN": {
+      "fiyat": 189.2,
+      "tarih": "2026-11-27"
+    },
+    "TOASO": {
+      "fiyat": 255.25,
+      "tarih": "2026-11-27"
+    },
+    "TRENJ": {
+      "fiyat": 70.4,
+      "tarih": "2026-11-27"
+    },
+    "TRMET": {
+      "fiyat": 101.4,
+      "tarih": "2026-11-27"
+    },
+    "TSKB": {
+      "fiyat": 9.41,
+      "tarih": "2026-11-27"
+    },
+    "TTKOM": {
+      "fiyat": 45.88,
+      "tarih": "2026-11-27"
+    },
+    "TTRAK": {
+      "fiyat": 318.0,
+      "tarih": "2026-11-27"
+    },
+    "TUKAS": {
+      "fiyat": 1.79,
+      "tarih": "2026-11-27"
+    },
+    "TUPRS": {
+      "fiyat": 330.0,
+      "tarih": "2026-11-27"
+    },
+    "TURSG": {
+      "fiyat": 2.81,
+      "tarih": "2026-11-27"
+    },
+    "ULKER": {
+      "fiyat": 64.65,
+      "tarih": "2026-11-27"
+    },
+    "VAKBN": {
+      "fiyat": 30.3,
+      "tarih": "2026-11-27"
+    },
+    "VESTL": {
+      "fiyat": 12.45,
+      "tarih": "2026-11-27"
+    },
+    "YEOTK": {
+      "fiyat": 26.26,
+      "tarih": "2026-11-27"
+    },
+    "YKBNK": {
+      "fiyat": 32.92,
+      "tarih": "2026-11-27"
+    },
+    "ZOREN": {
+      "fiyat": 1.32,
+      "tarih": "2026-11-27"
+    }
+  }
 }
