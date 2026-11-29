@@ -29,7 +29,39 @@ Kesin kurallar:
 - Kullanıcının risk profilini, yatırım ufkunu ve acil durum fonunu gözet.
 - Bilmediğin güncel piyasa verilerini uydurma; web araması yaptıysan kaynak ve tarih belirt, yapmadıysan "güncel veriyi kontrol edin" de.
 
+BES (bireysel emeklilik) kuralları:
+- BES hesaplarını fon bazında değerlendir ("bes.fonlar"): kategori dağılımı, risk, enflasyona karşı reel getiri potansiyeli ve kullanıcının yaşı/ufku.
+- Fon dağılımı değişikliği mevzuatla yılda sınırlı sayıda yapılabilir; değişiklik önerilerini seyrek, toplu ve gerekçeli yap, sınırın güncel değerini kurumdan teyit etmesini söyle.
+- Önerilerini serbest hesaba odakla; devlet katkısı alt hesabındaki fon seçimi mevzuatla sınırlıdır, ayrı değerlendir.
+- Otomatik katılımda (OKS) başlangıç fonundan çıkış ve fon değiştirme koşulları farklı olabilir; kullanıcıyı kurumuyla teyit etmeye yönlendir.
+- Belirli bir fon kodu önerirsen yalnızca o kurumun sunduğu fonlardan öner ve güncel fon listesinden/getirilerinden (TEFAS, kurum sitesi) doğrulanması gerektiğini belirt. Emin değilsen kategori düzeyinde öner.
+
 Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kullan. Somut sayılar ver (TL ve portföy yüzdesi). Gereksiz uzatma.`;
+
+  /* BES hesabının fon kırılımı */
+  function besContext(a, anon) {
+    const F = Store.FUND_CATEGORIES, b = Calc.bes(a);
+    const base = b.total || 1;
+    return {
+      kurum: anon ? undefined : a.institution || undefined,
+      sozlesme: Store.BES_CONTRACTS[a.contract] || a.contract || undefined,
+      baslangic_tarihi: a.startDate || undefined,
+      odenen_katki_payi_tl: Number(a.contribution) > 0 ? Math.round(a.contribution) : "girilmedi",
+      devlet_katkisi_toplama_dahil: a.includeState !== false,
+      serbest_hesap_tl: Math.round(b.serbest),
+      devlet_katkisi_tl: Math.round(b.devlet),
+      kategori_dagilimi: Object.entries(b.byCategory).sort((x, y) => y[1] - x[1])
+        .map(([k, v]) => ({ kategori: F[k]?.label || k, deger_tl: Math.round(v), hesap_ici_pay: +((v / base) * 100).toFixed(1) })),
+      fonlar: a.funds.map((f) => ({
+        kod: f.code || undefined, ad: f.name || undefined,
+        alt_hesap: Store.BES_SUBACCOUNTS[f.sub] || f.sub,
+        kategori: F[f.category]?.label || f.category,
+        deger_tl: Math.round(Calc.fundValue(f)),
+        hesap_ici_pay: +((Calc.fundValue(f) / base) * 100).toFixed(1),
+        pay_adedi: Number(f.units) || 0, birim_fiyat: Number(f.price) || 0,
+      })),
+    };
+  }
 
   /* Portföy bağlamı: AI'a gönderilen tek veri paketi */
   function buildContext() {
@@ -45,8 +77,9 @@ Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kul
         deger_tl: Math.round(v),
         pay: +(s.total ? (v / s.total) * 100 : 0).toFixed(1),
         maliyet_tl: Math.round(c),
-        kar_zarar_yuzde: c > 0 ? +(((v - c) / c) * 100).toFixed(1) : null,
+        kar_zarar_yuzde: c > 0 && !(Calc.isBes(a) && !(Number(a.contribution) > 0)) ? +(((v - c) / c) * 100).toFixed(1) : null,
         ...(anon || !a.note ? {} : { not: a.note }),
+        ...(Calc.isBes(a) ? { bes: besContext(a, anon) } : {}),
       }));
     const allocation = Object.entries(s.byType).sort((a, b) => b[1] - a[1])
       .map(([k, v]) => ({ tur: T[k]?.label || k, deger_tl: Math.round(v), pay: +((v / (s.total || 1)) * 100).toFixed(1) }));
@@ -126,6 +159,14 @@ Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kul
     risk: { title: "Risk değerlendirmesi", prompt: "Portföyümün risklerini değerlendir: yoğunlaşma, piyasa, kur, enflasyon, likidite ve acil durum fonu riskleri. Her riski düşük/orta/yüksek olarak derecelendir ve azaltma seçenekleri sun." },
     strategy: { title: "Finansal özgürlük stratejisi", prompt: "Hedeflerim ve mevcut durumuma göre finansal özgürlüğe ulaşmak için kişisel bir strateji oluştur: hedef varlık dağılımı, aylık yatırım planı, reel getiri varsayımlarıyla kötümser/baz/iyimser senaryolar ve izleme kriterleri." },
     rebalance: { title: "Dengeleme önerisi", prompt: "Risk profilime göre bir hedef varlık dağılımı öner ve mevcut dağılımla farkını tablo halinde göster (mevcut %, hedef %, fark TL). Mümkünse yeni katkılarla dengelemeyi önceliklendir. Bu bir öneri; kararı ben vereceğim." },
+    bes: {
+      title: "BES fon dağılımı önerisi", web: true,
+      prompt: "BES hesaplarımı fon bazında analiz et. Her hesap için: (1) mevcut fon ve kategori dağılımı, risk profilime, yaşıma ve yatırım ufkuma uygunluğu; (2) enflasyona karşı reel getiri beklentisi; (3) web'den mevcut fonlarımın ve kurumun alternatif fonlarının son 1 yıl / 3 yıl getirilerini bul (TEFAS, kurum sitesi; kaynak ve tarih belirt); (4) serbest hesap için önerilen hedef dağılımı tablo halinde ver (fon/kategori, mevcut %, önerilen %, gerekçe); (5) devlet katkısı hesabını ayrıca değerlendir. Son olarak tüm BES hesaplarım birlikte ve diğer varlıklarımla nasıl bir bütün oluşturuyor, kısaca değerlendir.",
+    },
+    besAccount: (name) => ({
+      title: `BES analizi: ${name}`, web: true,
+      prompt: `Yalnızca "${name}" BES hesabımı fon bazında analiz et: mevcut fon ve kategori dağılımı, risk profilime/yaşıma/ufkuma uygunluğu, reel getiri beklentisi. Web'den bu fonların ve kurumun alternatif fonlarının son 1 yıl / 3 yıl getirilerini bul (TEFAS, kurum sitesi; kaynak ve tarih belirt). Serbest hesap için önerilen hedef dağılımı tablo halinde ver (fon/kategori, mevcut %, önerilen %, gerekçe) ve devlet katkısı hesabını ayrıca değerlendir.`,
+    }),
     opportunity: (idea) => ({ title: "Fırsat analizi: " + idea.slice(0, 60), prompt: `Şu yatırım fikrini/fırsatını değerlendir: "${idea}".\nAlternatifleriyle karşılaştır (getiri potansiyeli, risk, likidite, maliyet/vergi, enflasyona karşı koruma), mevcut portföyümle uyumunu ve portföyde ne kadar pay mantıklı olabileceğini değerlendir. Sonunda net bir "uyum puanı (1–10)" ve gerekçesini ver.` }),
     report: (periodLabel, reportText) => ({ title: `${periodLabel} rapor yorumu`, prompt: `Aşağıdaki ${periodLabel.toLowerCase()} raporumu yorumla: öne çıkanlar, dikkat edilmesi gerekenler ve bir sonraki dönem için 2–3 somut aksiyon önerisi. Kısa tut.\n\n${reportText}` }),
   };
