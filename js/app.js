@@ -66,7 +66,7 @@
       const r = Calc.goal(g, s.total, st.inflation);
       return `<div class="goal-mini"><div class="top"><b>${esc(g.name)}</b><span class="num">${Fmt.pctPlain(r.progress, 0)}</span></div>
         <div class="progress"><span style="width:${r.progress * 100}%"></span></div>
-        <div class="muted small">${Fmt.tl(r.current)} / ${Fmt.tl(r.target)} · ${Fmt.months(r.monthsToTarget)}${g.targetDate ? (r.onTrack ? " · yolunda" : " · hedef tarihin gerisinde") : ""}</div></div>`;
+        <div class="muted small">${Fmt.inCcy(r.current, r.cur)} / ${Fmt.inCcy(r.target, r.cur)} · ${Fmt.months(r.monthsToTarget)}${g.targetDate ? (r.onTrack ? " · yolunda" : " · hedef tarihin gerisinde") : ""}</div></div>`;
     }).join("") : `<div class="empty small">Henüz hedef yok. <a href="#goals" data-go="goals">Hedef ekleyin</a>.</div>`;
 
     const icon = { ok: "✓", warn: "!", crit: "×" };
@@ -129,7 +129,7 @@
       const noCost = besMode && !(Number(a.contribution) > 0);
       let html = `<tr class="${besMode ? "bes-head" : ""}">
         <td><b>${esc(a.name)}</b><div class="muted small">${qty}${a.note ? (qty ? " · " : "") + esc(a.note) : ""}</div></td>
-        <td class="hide-sm"><span class="tag">${T[a.type]?.label || a.type}</span></td>
+        <td class="hide-sm"><span class="tag">${T[a.type]?.label || a.type}</span>${a.type === "fon" && F[a.category] ? ` <span class="tag">${F[a.category].label}</span>` : ""}</td>
         <td class="num">${Fmt.tl(v)}<div class="muted small">${Fmt.pctPlain(s.total ? v / s.total : 0)}</div></td>
         <td class="num hide-sm">${noCost ? `<span class="muted small">katkı girilmedi</span>` : Fmt.tl(c)}</td>
         <td class="num ${noCost ? "" : Fmt.cls(pl)}">${noCost ? "—" : Fmt.tl(pl)}<div class="small">${!noCost && c > 0 ? Fmt.pct(pl / c) : ""}</div></td>
@@ -195,6 +195,9 @@
       <h2>${edit ? "Varlığı Düzenle" : "Yeni Varlık"}</h2>
       <label>Tür<select name="type" id="f-type">${typeOpts}</select></label>
       <label>Ad<input name="name" required value="${esc(a.name)}" placeholder="Örn: THYAO, Gram altın, USD"></label>
+      <label class="full" id="f-cat-wrap">Fon kategorisi (risk hesabı için)
+        <select name="category">${Object.entries(Store.FUND_CATEGORIES).filter(([k]) => !["baslangic", "katki"].includes(k))
+          .map(([k, c]) => `<option value="${k}" ${k === (a.category || "diger") ? "selected" : ""}>${esc(c.label)} — risk ${c.risk}/4${c.hedge ? ", enflasyon korumalı" : ""}</option>`).join("")}</select></label>
       <label data-adet>Miktar / adet<input name="quantity" type="number" step="any" min="0" value="${a.quantity}"></label>
       <label data-adet>Ortalama alış fiyatı (TL)<input name="unitCost" type="number" step="any" min="0" value="${a.unitCost}"></label>
       <label data-adet class="full">Güncel birim fiyat (TL)<input name="unitPrice" type="number" step="any" min="0" value="${a.unitPrice}"></label>
@@ -205,7 +208,7 @@
     `, (fd, action) => {
       if (action === "delete") { if (confirm(`“${a.name}” silinsin mi?`)) { Store.remove("assets", a.id); refresh(); toast("Varlık silindi"); } return; }
       const mode = T[fd.type].mode;
-      const item = { id: a.id, name: fd.name.trim(), type: fd.type, note: fd.note.trim() };
+      const item = { id: a.id, name: fd.name.trim(), type: fd.type, note: fd.note.trim(), category: fd.type === "fon" ? fd.category : undefined };
       if (mode === "adet") {
         Object.assign(item, { quantity: +fd.quantity || 0, unitCost: +fd.unitCost || 0, unitPrice: +fd.unitPrice || 0 });
       } else {
@@ -221,6 +224,7 @@
         modal.close(); (t === "bes" ? besModal : policyModal)(null, name); return;
       }
       const mode = T[$("#f-type").value].mode;
+      $("#f-cat-wrap").hidden = $("#f-type").value !== "fon";
       $$("[data-adet]", mform).forEach((l) => { l.hidden = mode !== "adet"; $("input", l).required = mode === "adet" && $("input", l).name !== "unitCost"; });
       $$("[data-tutar]", mform).forEach((l) => { l.hidden = mode !== "tutar"; $("input", l).required = mode === "tutar" && $("input", l).name === "valueTotal"; });
     };
@@ -397,25 +401,26 @@
       return;
     }
     $("#goal-list").innerHTML = d.goals.map((g) => {
-      const r = Calc.goal(g, s.total, st.inflation);
+      const r = Calc.goal(g, s.total, st.inflation), m = (v) => Fmt.inCcy(v, r.cur);
       const dateBlock = g.targetDate ? `
         <div><span>Hedef tarih</span><b>${Fmt.date(g.targetDate)}</b></div>
-        <div><span>Gerekli aylık yatırım</span><b class="${r.requiredMonthly > r.monthly ? "neg" : "pos"}">${Fmt.tl(r.requiredMonthly)}</b></div>
-        <div><span>Tarihte tahmini değer (reel)</span><b>${Fmt.tl(r.projectedAtDate)}</b></div>
-        <div><span>Hedefin nominal karşılığı</span><b>${Fmt.tl(r.nominalTargetAtDate)}</b></div>` : "";
+        <div><span>Gerekli aylık yatırım</span><b class="${r.requiredMonthly > r.monthly ? "neg" : "pos"}">${m(r.requiredMonthly)}</b></div>
+        <div><span>Tarihte tahmini değer (reel)</span><b>${m(r.projectedAtDate)}</b></div>
+        <div><span>Hedefin nominal karşılığı</span><b>${m(r.nominalTargetAtDate)}</b></div>` : "";
       return `<div class="card">
-        <div class="chat-head"><div><span class="tag">${KIND[g.kind]}</span><h2 style="margin:6px 0 0">${esc(g.name)}</h2></div><button class="btn small" data-goal="${g.id}">Düzenle</button></div>
+        <div class="chat-head"><div><span class="tag">${KIND[g.kind]}</span> <span class="tag">${r.cur}</span><h2 style="margin:6px 0 0">${esc(g.name)}</h2></div><button class="btn small" data-goal="${g.id}">Düzenle</button></div>
         <div class="progress" style="margin-top:12px"><span style="width:${r.progress * 100}%"></span></div>
-        <div class="small"><b>${Fmt.pctPlain(r.progress, 1)}</b> · ${Fmt.tl(r.current)} / ${Fmt.tl(r.target)}</div>
+        <div class="small"><b>${Fmt.pctPlain(r.progress, 1)}</b> · ${m(r.current)} / ${m(r.target)}${r.cur !== "TRY" && r.rate > 0 && g.useWholePortfolio ? ` <span class="muted">(portföy TCMB ${r.cur} kuruyla çevrildi)</span>` : ""}</div>
+        ${r.noRate ? `<p class="small neg">TCMB ${r.cur} kuru alınamadı; mevcut birikim hesaplanamıyor.</p>` : ""}
         <div class="goal-stats">
           <div><span>Hedefe kalan süre</span><b>${Fmt.months(r.monthsToTarget)}</b></div>
           <div><span>Tahmini ulaşma</span><b>${r.reachDate ? Fmt.date(r.reachDate) : "—"}</b></div>
-          <div><span>Aylık katkı</span><b>${Fmt.tl(r.monthly)}</b></div>
-          <div><span>Reel getiri varsayımı</span><b>${Fmt.pct(r.real)}</b> <span class="muted">(nominal %${g.expectedReturn})</span></div>
-          ${g.kind !== "savings" ? `<div><span>Yıllık harcama / çekim oranı</span><b>${Fmt.tl(g.annualExpense)} / %${g.swr}</b></div>` : ""}
+          <div><span>Aylık katkı</span><b>${m(r.monthly)}</b></div>
+          <div><span>Reel getiri varsayımı</span><b>${Fmt.pct(r.real)}</b> <span class="muted">(nominal %${g.expectedReturn}, ${r.cur} enflasyonu %${+(r.infl * 100).toFixed(1)})</span></div>
+          ${g.kind !== "savings" ? `<div><span>Yıllık harcama / çekim oranı</span><b>${m(g.annualExpense)} / %${g.swr}</b></div>` : ""}
           ${dateBlock}
         </div>
-        ${g.targetDate && !r.onTrack ? `<p class="small neg" style="margin:10px 0 0">Mevcut katkıyla hedef tarihte ulaşılamıyor; aylık katkıyı ${Fmt.tl(r.requiredMonthly)} seviyesine çıkarmak veya tarihi ertelemek gerekebilir.</p>` : ""}
+        ${g.targetDate && !r.onTrack ? `<p class="small neg" style="margin:10px 0 0">Mevcut katkıyla hedef tarihte ulaşılamıyor; aylık katkıyı ${m(r.requiredMonthly)} seviyesine çıkarmak veya tarihi ertelemek gerekebilir.</p>` : ""}
       </div>`;
     }).join("");
   }
@@ -426,21 +431,26 @@
 
   function goalModal(g) {
     const edit = !!g, st = D().settings;
-    g = g || { kind: "fire", name: "Finansal özgürlük", annualExpense: (st.monthlyExpense || 0) * 12 || "", swr: 4, target: "", targetDate: "", useWholePortfolio: true, currentAmount: "", monthly: st.monthlySaving || "", expectedReturn: Math.max(st.inflation + 5, 10) };
+    g = g || { kind: "fire", name: "Finansal özgürlük", currency: "TRY", fxInflation: 2.5, annualExpense: (st.monthlyExpense || 0) * 12 || "", swr: 4, target: "", targetDate: "", useWholePortfolio: true, currentAmount: "", monthly: st.monthlySaving || "", expectedReturn: Math.max(st.inflation + 5, 10) };
+    const curOpts = [["TRY", "TL (₺)"], ["USD", "ABD doları ($)"], ["EUR", "Euro (€)"]]
+      .map(([k, l]) => `<option value="${k}" ${k === (g.currency || "TRY") ? "selected" : ""}>${l}</option>`).join("");
     openModal(`
       <h2>${edit ? "Hedefi Düzenle" : "Yeni Hedef"}</h2>
       <label>Hedef tipi<select name="kind" id="g-kind">${Object.entries(KIND).map(([k, l]) => `<option value="${k}" ${k === g.kind ? "selected" : ""}>${l}</option>`).join("")}</select></label>
       <label>Hedef adı<input name="name" required value="${esc(g.name)}"></label>
-      <label data-k="fire">Yıllık harcama — bugünün parasıyla (TL)<input name="annualExpense" type="number" step="any" min="0" value="${g.annualExpense}"></label>
+      <label>Hedef para birimi<select name="currency" id="g-cur">${curOpts}</select></label>
+      <label id="g-fxinfl">Döviz enflasyonu (%/yıl)<input name="fxInflation" type="number" step="0.1" value="${g.fxInflation ?? 2.5}"></label>
+      <label id="g-infl">Enflasyon varsayımı<input disabled value="%${st.inflation} (Ayarlar)"></label>
+      <p class="hint" id="g-cur-hint"></p>
+      <label data-k="fire">Yıllık harcama — bugünün parasıyla (<span data-cur></span>)<input name="annualExpense" type="number" step="any" min="0" value="${g.annualExpense}"></label>
       <label data-k="fire">Güvenli çekim oranı (%)<input name="swr" type="number" step="0.1" min="0.5" max="15" value="${g.swr}"></label>
       <p class="hint" data-k="fire">Hedef birikim = yıllık harcama ÷ çekim oranı (ör. %4 → 25 kat).</p>
-      <label data-k="savings" class="full">Hedef tutar — bugünün parasıyla (TL)<input name="target" type="number" step="any" min="0" value="${g.target}"></label>
+      <label data-k="savings" class="full">Hedef tutar — bugünün parasıyla (<span data-cur></span>)<input name="target" type="number" step="any" min="0" value="${g.target}"></label>
       <label>Hedef tarih (isteğe bağlı)<input name="targetDate" type="date" value="${g.targetDate || ""}"></label>
-      <label>Aylık yatırım (TL)<input name="monthly" type="number" step="any" min="0" value="${g.monthly}"></label>
-      <label>Beklenen yıllık nominal getiri (%)<input name="expectedReturn" type="number" step="0.1" required value="${g.expectedReturn}"></label>
-      <label>Enflasyon varsayımı<input disabled value="%${st.inflation} (Ayarlar)"></label>
+      <label>Aylık yatırım (<span data-cur></span>)<input name="monthly" type="number" step="any" min="0" value="${g.monthly}"></label>
+      <label class="full">Beklenen yıllık nominal getiri (%, <span data-cur></span> bazında)<input name="expectedReturn" type="number" step="0.1" required value="${g.expectedReturn}"></label>
       <label class="check full"><input type="checkbox" name="useWholePortfolio" id="g-whole" ${g.useWholePortfolio ? "checked" : ""}> Mevcut birikim olarak tüm portföyü kullan</label>
-      <label class="full" id="g-current">Bu hedefe ayrılan mevcut birikim (TL)<input name="currentAmount" type="number" step="any" min="0" value="${g.currentAmount}"></label>
+      <label class="full" id="g-current">Bu hedefe ayrılan mevcut birikim (<span data-cur></span>)<input name="currentAmount" type="number" step="any" min="0" value="${g.currentAmount}"></label>
       <div class="actions">${edit ? `<button class="btn danger" value="delete" formnovalidate>Sil</button><span class="spacer"></span>` : ""}${cancelBtn}<button class="btn primary" value="save">Kaydet</button></div>
     `, (fd, action) => {
       if (action === "delete") { if (confirm("Hedef silinsin mi?")) { Store.remove("goals", g.id); refresh(); } return; }
@@ -448,6 +458,7 @@
         id: g.id, kind: fd.kind, name: fd.name.trim(), annualExpense: +fd.annualExpense || 0, swr: +fd.swr || 4,
         target: +fd.target || 0, targetDate: fd.targetDate || "", monthly: +fd.monthly || 0, expectedReturn: +fd.expectedReturn || 0,
         useWholePortfolio: !!fd.useWholePortfolio, currentAmount: +fd.currentAmount || 0,
+        currency: fd.currency || "TRY", fxInflation: fd.currency !== "TRY" && fd.fxInflation !== "" ? +fd.fxInflation : 2.5,
       };
       if (item.kind === "savings" ? !item.target : !item.annualExpense) { alert("Hedef tutarı veya yıllık harcamayı girin."); return false; }
       Store.upsert("goals", item); refresh(); toast("Hedef kaydedildi");
@@ -456,8 +467,14 @@
       const k = $("#g-kind").value;
       $$("[data-k]", mform).forEach((el) => (el.hidden = (el.dataset.k === "fire") !== (k !== "savings")));
       $("#g-current").hidden = $("#g-whole").checked;
+      const cur = $("#g-cur").value, rate = Rates.rate(cur);
+      $$("[data-cur]", mform).forEach((el) => (el.textContent = cur === "TRY" ? "TL" : cur));
+      $("#g-fxinfl").hidden = cur === "TRY"; $("#g-infl").hidden = cur !== "TRY";
+      $("#g-cur-hint").textContent = cur === "TRY" ? "" : rate > 0
+        ? `Tutarlar ${cur} cinsinden. "Tüm portföy" seçiliyse portföy TCMB kuruyla (${Fmt.tlOnly(rate, 4)}) ${cur}'ye çevrilir; getiri ve enflasyon ${cur} bazında girilmeli.`
+        : `TCMB ${cur} kuru şu an alınamadı; mevcut portföy ${cur}'ye çevrilemez.`;
     };
-    $("#g-kind").addEventListener("change", sync); $("#g-whole").addEventListener("change", sync); sync();
+    $("#g-kind").addEventListener("change", sync); $("#g-whole").addEventListener("change", sync); $("#g-cur").addEventListener("change", sync); sync();
   }
 
   /* ---------- AI Danışman ---------- */
@@ -531,6 +548,22 @@
     ask(t.prompt, { title: t.title, web: $("#opp-web").checked });
     $("#opp-input").value = "";
   });
+  $("#invest-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const amount = +$("#inv-amount").value, cur = $("#inv-cur").value;
+    if (!(amount > 0)) return;
+    const rate = cur === "TRY" ? 1 : Rates.rate(cur);
+    if (!(rate > 0)) { toast(`TCMB ${cur} kuru alınamadı`); return; }
+    const t = AI.TASKS.invest({ amount, cur, tl: amount * rate, recurring: $("#inv-recurring").value === "1", horizon: $("#inv-horizon").value, note: $("#inv-note").value.trim() });
+    ask(t.prompt, { title: t.title, web: true });
+    $("#chat-log").scrollIntoView({ behavior: "smooth", block: "start" });
+  });
+  $("#inv-monthly").addEventListener("click", () => {
+    const m = Number(D().settings.monthlySaving) || 0;
+    if (!m) { toast("Önce Ayarlar'da aylık yatırım kapasitenizi girin"); return; }
+    $("#inv-amount").value = m; $("#inv-cur").value = "TRY"; $("#inv-recurring").value = "1";
+  });
+
   $("#chat-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const q = $("#chat-input").value.trim(); if (!q) return;
@@ -595,7 +628,7 @@
     }
     if (d.goals.length) {
       lines.push("", `## Hedefler`);
-      d.goals.forEach((g) => { const r = Calc.goal(g, s.total, st.inflation); lines.push(`- ${g.name}: ${Fmt.pctPlain(r.progress)} (${Fmt.tl(r.current)} / ${Fmt.tl(r.target)}), kalan süre ${Fmt.months(r.monthsToTarget)}${g.targetDate ? (r.onTrack ? ", yolunda" : `, gerekli aylık ${Fmt.tl(r.requiredMonthly)}`) : ""}`); });
+      d.goals.forEach((g) => { const r = Calc.goal(g, s.total, st.inflation), m = (v) => Fmt.inCcy(v, r.cur); lines.push(`- ${g.name} (${r.cur}): ${Fmt.pctPlain(r.progress)} (${m(r.current)} / ${m(r.target)}), kalan süre ${Fmt.months(r.monthsToTarget)}${g.targetDate ? (r.onTrack ? ", yolunda" : `, gerekli aylık ${m(r.requiredMonthly)}`) : ""}`); });
     }
     lines.push("", `## Sağlık Kontrolü`);
     Calc.healthFlags(d.assets, s, st).forEach((f) => lines.push(`- ${f.level === "ok" ? "✓" : f.level === "warn" ? "⚠" : "✖"} ${f.text}`));
