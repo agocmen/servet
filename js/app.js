@@ -103,17 +103,34 @@
     const table = $("#asset-table");
     if (!list.length) { table.innerHTML = `<tr><td class="empty">Henüz varlık yok. “+ Varlık Ekle” ile başlayın.</td></tr>`; return; }
     let tv = 0, tc = 0;
+    const F = Store.FUND_CATEGORIES;
     const rows = list.map((a) => {
       const v = Calc.value(a), c = Calc.cost(a), pl = v - c; tv += v; tc += c;
-      const qty = T[a.type]?.mode === "adet" ? `${Fmt.num(a.quantity)} × ${Fmt.tl2(a.unitPrice)}` : "";
-      return `<tr>
+      const besMode = Calc.isBes(a);
+      const qty = T[a.type]?.mode === "adet" ? `${Fmt.num(a.quantity)} × ${Fmt.tl2(a.unitPrice)}`
+        : besMode ? [a.institution, Store.BES_CONTRACTS[a.contract], `${a.funds.length} fon`].filter(Boolean).map(esc).join(" · ") : "";
+      const noCost = besMode && !(Number(a.contribution) > 0);
+      let html = `<tr class="${besMode ? "bes-head" : ""}">
         <td><b>${esc(a.name)}</b><div class="muted small">${qty}${a.note ? (qty ? " · " : "") + esc(a.note) : ""}</div></td>
         <td class="hide-sm"><span class="tag">${T[a.type]?.label || a.type}</span></td>
         <td class="num">${Fmt.tl(v)}<div class="muted small">${Fmt.pctPlain(s.total ? v / s.total : 0)}</div></td>
-        <td class="num hide-sm">${Fmt.tl(c)}</td>
-        <td class="num ${Fmt.cls(pl)}">${Fmt.tl(pl)}<div class="small">${c > 0 ? Fmt.pct(pl / c) : ""}</div></td>
+        <td class="num hide-sm">${noCost ? `<span class="muted small">katkı girilmedi</span>` : Fmt.tl(c)}</td>
+        <td class="num ${noCost ? "" : Fmt.cls(pl)}">${noCost ? "—" : Fmt.tl(pl)}<div class="small">${!noCost && c > 0 ? Fmt.pct(pl / c) : ""}</div></td>
         <td class="num hide-sm muted small">${Fmt.date(a.updatedAt)}</td>
-        <td class="num"><button class="btn small" data-edit="${a.id}">Düzenle</button></td></tr>`;
+        <td class="num"><div class="row-actions">${besMode ? `<button class="btn small" data-bes-ai="${a.id}" title="Bu BES hesabı için AI fon önerisi">✦ AI</button>` : ""}<button class="btn small" data-edit="${a.id}">Düzenle</button></div></td></tr>`;
+      if (besMode) {
+        const b = Calc.bes(a);
+        html += a.funds.slice().sort((x, y) => Calc.fundValue(y) - Calc.fundValue(x)).map((f) => {
+          const fv = Calc.fundValue(f), inc = Calc.fundIncluded(a, f);
+          return `<tr class="fund-row${inc ? "" : " excluded"}">
+            <td><span class="fund-code">${esc(f.code || "—")}</span> ${esc(f.name || "")}
+              <div class="muted small">${Fmt.num(f.units)} pay × ₺${Fmt.num(f.price)}</div></td>
+            <td class="hide-sm"><span class="tag ${f.sub === "devlet" ? "tag-state" : ""}">${Store.BES_SUBACCOUNTS[f.sub] || ""}</span> <span class="tag">${F[f.category]?.label || "Diğer"}</span></td>
+            <td class="num">${Fmt.tl(fv)}<div class="muted small">${inc ? "hesabın " + Fmt.pctPlain(b.total ? fv / b.total : 0) : "toplama dahil değil"}</div></td>
+            <td class="hide-sm"></td><td></td><td class="hide-sm"></td><td></td></tr>`;
+        }).join("");
+      }
+      return html;
     }).join("");
     table.innerHTML = `<thead><tr><th>Varlık</th><th class="hide-sm">Tür</th><th class="num">Güncel Değer</th><th class="num hide-sm">Maliyet</th><th class="num">Kâr/Zarar</th><th class="num hide-sm">Güncelleme</th><th></th></tr></thead>
       <tbody>${rows}</tbody>
@@ -121,7 +138,16 @@
   }
   $("#asset-table").addEventListener("click", (e) => {
     const b = e.target.closest("[data-edit]");
-    if (b) assetModal(D().assets.find((a) => a.id === b.dataset.edit));
+    if (b) {
+      const a = D().assets.find((x) => x.id === b.dataset.edit);
+      return a.type === "bes" ? besModal(a) : assetModal(a);
+    }
+    const ai = e.target.closest("[data-bes-ai]");
+    if (ai) {
+      const a = D().assets.find((x) => x.id === ai.dataset.besAi);
+      const t = AI.TASKS.besAccount(a.name);
+      show("ai"); ask(t.prompt, { title: t.title, web: true });
+    }
   });
   $("#btn-add-asset").addEventListener("click", () => assetModal());
 
@@ -171,11 +197,98 @@
       Store.upsert("assets", item); refresh(); toast(edit ? "Varlık güncellendi" : "Varlık eklendi");
     });
     const sync = () => {
+      if ($("#f-type").value === "bes" && !edit) {
+        // BES hesapları fon bazında ayrı düzenleyicide yönetilir
+        const name = $("input[name=name]", mform).value;
+        modal.close(); besModal(null, name); return;
+      }
       const mode = T[$("#f-type").value].mode;
       $$("[data-adet]", mform).forEach((l) => { l.hidden = mode !== "adet"; $("input", l).required = mode === "adet" && $("input", l).name !== "unitCost"; });
       $$("[data-tutar]", mform).forEach((l) => { l.hidden = mode !== "tutar"; $("input", l).required = mode === "tutar" && $("input", l).name === "valueTotal"; });
     };
     $("#f-type").addEventListener("change", sync); sync();
+  }
+
+  /* ---------- BES hesabı (fon bazında) ---------- */
+  function besModal(a, presetName = "") {
+    const edit = !!a;
+    const F = Store.FUND_CATEGORIES, SUB = Store.BES_SUBACCOUNTS, CON = Store.BES_CONTRACTS;
+    a = a || { name: presetName, institution: "", contract: "bireysel", startDate: "", contribution: "", includeState: true, note: "", funds: [] };
+    // Eski (tutar modundaki) BES kaydı: tek bir fon satırına dönüştürerek başla
+    let funds = Array.isArray(a.funds) && a.funds.length ? a.funds.map((f) => ({ ...f }))
+      : (edit && Calc.value(a) > 0 ? [{ id: Store.uid(), code: "", name: "Mevcut bakiye (fonlara ayırın)", sub: "serbest", category: "diger", units: 1, price: Calc.value(a) }] : []);
+    if (!funds.length) funds.push({ id: Store.uid(), code: "", name: "", sub: "serbest", category: "baslangic", units: "", price: "" });
+    if (edit && !Calc.isBes(a) && !a.contribution && Calc.cost(a) > 0) a = { ...a, contribution: Calc.cost(a) }; // eski kaydın maliyeti
+    const opts = (obj, sel) => Object.entries(obj).map(([k, v]) => `<option value="${k}" ${k === sel ? "selected" : ""}>${esc(typeof v === "string" ? v : v.label)}</option>`).join("");
+
+    const fundRow = (f) => `
+      <div class="fund-edit" data-fid="${f.id}">
+        <div class="fe-top">
+          <input data-f="code" placeholder="Kod" value="${esc(f.code || "")}" aria-label="Fon kodu">
+          <input data-f="name" placeholder="Fon adı" value="${esc(f.name || "")}" aria-label="Fon adı">
+          <button type="button" class="btn ghost small" data-remove-fund title="Fonu kaldır" aria-label="Fonu kaldır">✕</button>
+        </div>
+        <div class="fe-grid">
+          <label>Alt hesap<select data-f="sub">${opts(SUB, f.sub)}</select></label>
+          <label>Kategori<select data-f="category">${opts(F, f.category)}</select></label>
+          <label>Pay adedi<input data-f="units" type="number" step="any" min="0" value="${f.units}"></label>
+          <label>Birim fiyat (TL)<input data-f="price" type="number" step="any" min="0" value="${f.price}"></label>
+        </div>
+        <div class="fe-value muted small"></div>
+      </div>`;
+
+    openModal(`
+      <h2>${edit ? "BES Hesabını Düzenle" : "Yeni BES Hesabı"}</h2>
+      <label>Hesap adı<input name="name" required value="${esc(a.name)}" placeholder="Örn: Garanti OKS"></label>
+      <label>Kurum<input name="institution" value="${esc(a.institution || "")}" placeholder="Örn: Garanti Emeklilik"></label>
+      <label>Sözleşme türü<select name="contract">${opts(CON, a.contract)}</select></label>
+      <label>Başlangıç tarihi<input name="startDate" type="date" value="${a.startDate || ""}"></label>
+      <label class="full">Ödediğiniz toplam katkı payı (TL, isteğe bağlı)<input name="contribution" type="number" step="any" min="0" value="${a.contribution || ""}" placeholder="Kâr/zarar hesabı için — boşsa kâr/zarar gösterilmez"></label>
+      <label class="check full"><input type="checkbox" name="includeState" ${a.includeState !== false ? "checked" : ""}> Devlet katkısını toplam varlığa dahil et</label>
+      <div class="full fund-head"><b>Fonlar</b><span class="muted small" id="bes-total"></span></div>
+      <div class="full fund-list" id="fund-list">${funds.map(fundRow).join("")}</div>
+      <div class="full"><button type="button" class="btn small" id="add-fund">+ Fon ekle</button></div>
+      <label class="full">Not (isteğe bağlı)<input name="note" value="${esc(a.note || "")}"></label>
+      <div class="actions">${edit ? `<button class="btn danger" value="delete" formnovalidate>Sil</button><span class="spacer"></span>` : ""}${cancelBtn}<button class="btn primary" value="save">Kaydet</button></div>
+    `, (fd, action) => {
+      if (action === "delete") { if (confirm(`“${a.name}” BES hesabı ve tüm fonları silinsin mi?`)) { Store.remove("assets", a.id); refresh(); toast("BES hesabı silindi"); } return; }
+      const list = readFunds().filter((f) => f.code || f.name || f.units || f.price);
+      if (!list.length) { alert("En az bir fon girin."); return false; }
+      if (list.some((f) => !(f.units > 0) || !(f.price > 0))) { alert("Her fon için pay adedi ve birim fiyat girin."); return false; }
+      const item = {
+        id: a.id, type: "bes", name: fd.name.trim(), institution: fd.institution.trim(), contract: fd.contract,
+        startDate: fd.startDate || "", contribution: +fd.contribution || 0, includeState: !!fd.includeState,
+        note: fd.note.trim(), funds: list, quantity: 1, unitCost: 0, unitPrice: 0,
+      };
+      Store.upsert("assets", item); refresh(); toast(edit ? "BES hesabı güncellendi" : "BES hesabı eklendi");
+    });
+
+    const box = $("#fund-list");
+    function readFunds() {
+      return $$(".fund-edit", box).map((row) => {
+        const g = (k) => $(`[data-f=${k}]`, row).value;
+        return { id: row.dataset.fid, code: g("code").trim().toUpperCase(), name: g("name").trim(), sub: g("sub"), category: g("category"), units: +g("units") || 0, price: +g("price") || 0 };
+      });
+    }
+    function updateTotals() {
+      const fs = readFunds();
+      $$(".fund-edit", box).forEach((row, i) => { $(".fe-value", row).textContent = "Tutar: " + Fmt.tl2(Calc.fundValue(fs[i])); });
+      const tmp = { type: "bes", funds: fs, includeState: $("input[name=includeState]", mform).checked };
+      const b = Calc.bes(tmp);
+      $("#bes-total").textContent = `Toplam ${Fmt.tl2(b.total)}${b.devlet ? ` (devlet katkısı ${Fmt.tl2(b.devlet)}${tmp.includeState ? "" : ", hariç"})` : ""}`;
+    }
+    box.addEventListener("input", updateTotals);
+    $("input[name=includeState]", mform).addEventListener("change", updateTotals);
+    box.addEventListener("click", (e) => {
+      if (!e.target.closest("[data-remove-fund]")) return;
+      if ($$(".fund-edit", box).length === 1) { alert("BES hesabında en az bir fon olmalı."); return; }
+      e.target.closest(".fund-edit").remove(); updateTotals();
+    });
+    $("#add-fund").addEventListener("click", () => {
+      box.insertAdjacentHTML("beforeend", fundRow({ id: Store.uid(), code: "", name: "", sub: "serbest", category: "diger", units: "", price: "" }));
+      $(".fund-edit:last-child [data-f=code]", box).focus(); updateTotals();
+    });
+    updateTotals();
   }
 
   /* ---------- Hedefler ---------- */
@@ -313,7 +426,8 @@
 
   $$("[data-ai]").forEach((b) => b.addEventListener("click", () => {
     const t = AI.TASKS[b.dataset.ai];
-    ask(t.prompt, { title: t.title });
+    if (b.dataset.ai === "bes" && !D().assets.some(Calc.isBes)) { toast("Önce fon bazında bir BES hesabı ekleyin"); return; }
+    ask(t.prompt, { title: t.title, web: !!t.web });
   }));
   $("#opp-form").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -356,7 +470,17 @@
       const prev = p?.past?.byType?.[k] || 0;
       lines.push(`| ${T[k]?.label || k} | ${Fmt.tl(v)} | ${Fmt.pctPlain(s.total ? v / s.total : 0)} |${hasTypeHistory ? ` ${Fmt.tl(v - prev)} |` : ""}`);
     }
-    const ranked = d.assets.filter((a) => Calc.cost(a) > 0).map((a) => ({ a, r: (Calc.value(a) - Calc.cost(a)) / Calc.cost(a) })).sort((x, y) => y.r - x.r);
+    const besAccounts = d.assets.filter(Calc.isBes);
+    if (besAccounts.length) {
+      lines.push("", `## BES Hesapları`);
+      for (const a of besAccounts) {
+        const b = Calc.bes(a);
+        lines.push(`- **${a.name}**${a.institution ? ` (${a.institution})` : ""}: ${Fmt.tl(b.total)} — serbest ${Fmt.tl(b.serbest)}, devlet katkısı ${Fmt.tl(b.devlet)}${a.includeState === false ? " (toplama dahil değil)" : ""}`);
+        a.funds.slice().sort((x, y) => Calc.fundValue(y) - Calc.fundValue(x)).forEach((f) =>
+          lines.push(`  - ${f.code || ""} ${f.name || ""} · ${Store.FUND_CATEGORIES[f.category]?.label || "Diğer"} · ${Store.BES_SUBACCOUNTS[f.sub]}: ${Fmt.tl(Calc.fundValue(f))} (${Fmt.pctPlain(b.total ? Calc.fundValue(f) / b.total : 0)})`));
+      }
+    }
+    const ranked = d.assets.filter((a) => Calc.cost(a) > 0 && !(Calc.isBes(a) && !(Number(a.contribution) > 0))).map((a) => ({ a, r: (Calc.value(a) - Calc.cost(a)) / Calc.cost(a) })).sort((x, y) => y.r - x.r);
     if (ranked.length) {
       const arrow = (r) => (r >= 0 ? "▲" : "▼");
       lines.push("", `## Performans (alıştan bu yana)`, `**En iyi:**`);
@@ -439,6 +563,19 @@
     catch (err) { alert("Yedek yüklenemedi: " + err.message); }
     e.target.value = "";
   });
+  $("#file-merge").addEventListener("change", async (e) => {
+    const file = e.target.files[0]; if (!file) return;
+    try {
+      const r = Store.mergeAssets(await file.text());
+      refresh();
+      alert(`${r.added.length} varlık eklendi${r.added.length ? ": " + r.added.join(", ") : ""}.` +
+        (r.skipped.length ? `\n${r.skipped.length} kayıt zaten mevcut olduğu için atlandı: ${r.skipped.join(", ")}` : "") +
+        (r.added.length && Drive.state.enabled ? "\nGoogle Drive'a eşitleniyor; diğer cihazlarınızda da görünecek." : ""));
+      if (r.added.length) show("assets");
+    } catch (err) { alert("Dosya okunamadı: " + err.message); }
+    e.target.value = "";
+  });
+
   $("#btn-reset").addEventListener("click", () => {
     const msg = Drive.state.enabled
       ? "Tüm varlık, hedef ve geçmiş verileri bu cihazdan VE Google Drive'dan (dolayısıyla diğer cihazlarınızdan da) silinecek. Önce yedek almanız önerilir. Devam edilsin mi?"
