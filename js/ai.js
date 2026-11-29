@@ -126,7 +126,10 @@ Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kul
     });
     const perf = [1, 7, 30, 365].map((days) => {
       const p = Calc.period(d.snapshots, days, s, st.inflation);
-      return p ? { donem_gun: days, baslangic: p.from, nominal_degisim_yuzde: +(p.nominal * 100).toFixed(2), reel_degisim_yuzde: +(p.real * 100).toFixed(2), yeni_yatirim_tl: Math.round(p.costChange), piyasa_etkisi_tl: Math.round(p.market) } : null;
+      const pu = Calc.period(d.snapshots, days, s, st.inflation, "USD");
+      return p ? { donem_gun: days, baslangic: p.from, nominal_degisim_yuzde: +(p.nominal * 100).toFixed(2), reel_degisim_yuzde: +(p.real * 100).toFixed(2),
+        ...(pu && pu.ccy === "USD" ? { usd_bazinda_degisim_yuzde: +(pu.nominal * 100).toFixed(2) } : {}),
+        yeni_yatirim_tl: Math.round(p.costChange), piyasa_etkisi_tl: Math.round(p.market) } : null;
     }).filter(Boolean);
     const flags = Calc.healthFlags(d.assets, s, st).map((f) => `[${f.level}] ${f.text}`);
 
@@ -137,7 +140,11 @@ Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kul
         aylik_harcama_tl: st.monthlyExpense || null, aylik_yatirim_kapasitesi_tl: st.monthlySaving || null,
         yas: st.age || null, yatirim_ufku_yil: st.horizon || null,
       },
-      ozet: { toplam_deger_tl: Math.round(s.total), toplam_maliyet_tl: Math.round(s.cost), kar_zarar_tl: Math.round(s.pl), kar_zarar_yuzde: +(s.plPct * 100).toFixed(2) },
+      kurlar: Rates.info ? { kaynak: "TCMB döviz alış", tarih: Rates.info.tarih, USD: Rates.info.USD.alis, EUR: Rates.info.EUR.alis } : "alınamadı",
+      ozet: {
+        ...(Rates.rate("USD") > 0 ? { toplam_deger_usd: Math.round(s.total / Rates.rate("USD")) } : {}),
+        ...(Rates.rate("EUR") > 0 ? { toplam_deger_eur: Math.round(s.total / Rates.rate("EUR")) } : {}),
+        toplam_deger_tl: Math.round(s.total), toplam_maliyet_tl: Math.round(s.cost), kar_zarar_tl: Math.round(s.pl), kar_zarar_yuzde: +(s.plPct * 100).toFixed(2) },
       dagilim: allocation, varliklar: assets, hedefler: goals, performans: perf, kural_tabanli_uyarilar: flags,
     };
   }
