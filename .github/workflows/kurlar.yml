@@ -1,10 +1,12 @@
-name: TCMB kurları
+name: TCMB kurları ve BIST fiyatları
 
 # TCMB gösterge kurları her iş günü ~15:30 (TSİ) açıklanır. 13:00 UTC = 16:00 TSİ.
+# BIST kapanışı 18:00 TSİ → 15:20 UTC = 18:20 TSİ çalışması hisse kapanışlarını alır.
 # Sabah çalışması, önceki gün kaçırıldıysa telafi eder.
 on:
   schedule:
     - cron: "0 13 * * 1-5"
+    - cron: "20 15 * * 1-5"
     - cron: "30 5 * * *"
   workflow_dispatch:
 
@@ -26,18 +28,23 @@ jobs:
         shell: pwsh
         run: ./.github/scripts/kurlar.ps1 -OutDir data
 
+      - name: BIST hisse kapanışlarını çek
+        shell: pwsh
+        continue-on-error: true
+        run: ./.github/scripts/hisseler.ps1 -OutDir data
+
       - name: Değiştiyse kaydet ve siteyi güncelle
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
-          git add data/kurlar.json data/kur-gecmisi.json
+          git add data/kurlar.json data/kur-gecmisi.json data/hisse-fiyatlari.json
           if git diff --cached --quiet; then
-            echo "Kur değişmedi."
+            echo "Değişiklik yok."
             exit 0
           fi
-          git commit -m "TCMB kurları güncellendi"
+          git commit -m "Kurlar ve BIST fiyatları güncellendi"
           git push
           # Bot push'u Pages derlemesini tetiklemeyebilir; derlemeyi açıkça iste
           curl -s -X POST -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
