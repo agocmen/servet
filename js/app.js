@@ -534,6 +534,7 @@
   /* Görev çalıştır: sohbetin ilk mesajına güncel portföy verisi eklenir */
   async function ask(userText, { title, web = false, save = true, target } = {}) {
     if (busy) return;
+    if (!Store.getApiKey()) return manualAsk(userText, { title, web, target });
     setBusy(true);
     const firstTurn = chat.length === 0;
     const content = (firstTurn ? AI.contextMessage() + "\n\n" : "") + userText;
@@ -560,7 +561,76 @@
       chat.pop();
       body.classList.remove("typing");
       body.innerHTML = `<p class="neg">${esc(friendlyError(err))}</p>`;
+      // Ağ/kurum engeli vb. bağlantı hatasında Claude.ai yolunu öner
+      if (isConnectionError(err)) {
+        const host = document.createElement("div");
+        body.after(host);
+        manualPanel(host, AI.manualPrompt(userText, { web }), title || userText.slice(0, 60), web);
+      }
     } finally { setBusy(false); }
+  }
+
+  function isConnectionError(err) {
+    return err?.name === "APIConnectionError" || err?.name === "APIConnectionTimeoutError" || (err?.name === "TypeError" && /fetch|import|network/i.test(err.message || ""));
+  }
+
+  /* ---------- API anahtarı olmadan: Claude.ai'ye kopyala-yapıştır ---------- */
+  function manualAsk(userText, { title, web = false, target } = {}) {
+    const prompt = AI.manualPrompt(userText, { web });
+    let host = target;
+    if (!host) {
+      addBubble("user", esc(title || userText));
+      host = addBubble("assistant", `<div class="manual"></div>`).firstElementChild;
+    }
+    manualPanel(host, prompt, title || userText.slice(0, 60), web);
+  }
+
+  /* Panoya kopyala: önce eşzamanlı yöntem (açılır pencereden önce, kullanıcı hareketi içinde), olmazsa Clipboard API */
+  function copyText(text) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.setAttribute("readonly", "");
+    ta.style.cssText = "position:fixed;top:0;left:0;width:1px;height:1px;opacity:0";
+    document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, text.length);
+    let ok = false;
+    try { ok = document.execCommand("copy"); } catch (_) {}
+    ta.remove();
+    if (ok) return Promise.resolve(true);
+    return navigator.clipboard ? navigator.clipboard.writeText(text).then(() => true, () => false) : Promise.resolve(false);
+  }
+
+  function manualPanel(el, prompt, title, web) {
+    el.classList.remove("typing", "md");
+    el.classList.add("manual");
+    const anon = !!D().settings.anonymize;
+    el.innerHTML = `
+      <p><strong>API anahtarı olmadan kullanım (Claude.ai):</strong> talimatlar ve güncel portföy özetinizle istem hazır. Kopyalayıp Claude.ai'de yeni sohbete yapıştırın ve gönderin.</p>
+      <div class="chips">
+        <button type="button" class="btn primary small" data-m-open>Kopyala ve Claude.ai'de aç</button>
+        <button type="button" class="btn ghost small" data-m-copy>Yalnızca kopyala</button>
+      </div>
+      ${web ? `<p class="small muted">Bu görev güncel piyasa verisi istiyor; Claude.ai'de web aramasının açık olduğundan emin olun.</p>` : ""}
+      <details class="small"><summary>İstemi göster (${prompt.length.toLocaleString("tr-TR")} karakter)</summary>
+        <textarea readonly rows="6" class="manual-prompt"></textarea></details>
+      <details class="small"><summary>Claude'un yanıtını buraya yapıştırıp kaydet</summary>
+        <textarea rows="5" class="manual-answer" placeholder="Claude.ai'deki yanıtı kopyalayıp buraya yapıştırın…"></textarea>
+        <button type="button" class="btn small" data-m-save>Yanıtı kaydet</button></details>
+      <p class="small muted">Portföy özetiniz Claude.ai sohbet geçmişinize kaydedilir${anon ? " (varlık isimleri gizli)" : "; isterseniz Ayarlar'dan varlık isimlerini gizleyin"}. Ayarlar'a API anahtarı girerseniz analizler doğrudan burada çalışır.</p>`;
+    $(".manual-prompt", el).value = prompt;
+    const copied = (ok) => toast(ok ? "İstem panoya kopyalandı" : "Kopyalanamadı; \"İstemi göster\"den elle kopyalayın");
+    $("[data-m-copy]", el).onclick = () => copyText(prompt).then(copied);
+    $("[data-m-open]", el).onclick = () => {
+      const p = copyText(prompt);
+      window.open(AI.CLAUDE_WEB_URL, "_blank", "noopener");
+      p.then(copied);
+    };
+    $("[data-m-save]", el).onclick = () => {
+      const answer = $(".manual-answer", el).value.trim();
+      if (!answer) { toast("Önce yanıtı yapıştırın"); return; }
+      Store.addAiNote({ kind: "chat", title, content: answer });
+      renderSaved(); renderDashboard(); toast("AI notu kaydedildi");
+      el.classList.remove("manual"); el.classList.add("md");
+      el.innerHTML = renderMarkdown(answer) + `<p class="small muted">Claude.ai yanıtı · kaydedildi</p>`;
+    };
   }
 
   function friendlyError(err) {
