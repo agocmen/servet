@@ -2,8 +2,43 @@
 const Calc = (() => {
   const T = () => Store.ASSET_TYPES;
 
-  const value = (a) => (Number(a.quantity) || 0) * (Number(a.unitPrice) || 0);
-  const cost = (a) => (Number(a.quantity) || 0) * (Number(a.unitCost) || 0);
+  /* BES hesabı fon bazında tutuluyorsa değer fonlardan hesaplanır */
+  const isBes = (a) => a.type === "bes" && Array.isArray(a.funds) && a.funds.length > 0;
+  const fundValue = (f) => (Number(f.units) || 0) * (Number(f.price) || 0);
+  const fundIncluded = (a, f) => f.sub !== "devlet" || a.includeState !== false;
+
+  function bes(a) {
+    let serbest = 0, devlet = 0;
+    const byCategory = {};
+    for (const f of a.funds || []) {
+      const v = fundValue(f);
+      if (f.sub === "devlet") devlet += v; else serbest += v;
+      if (fundIncluded(a, f)) byCategory[f.category || "diger"] = (byCategory[f.category || "diger"] || 0) + v;
+    }
+    const total = serbest + (a.includeState !== false ? devlet : 0);
+    return { serbest, devlet, total, byCategory };
+  }
+
+  const value = (a) => (isBes(a) ? bes(a).total : (Number(a.quantity) || 0) * (Number(a.unitPrice) || 0));
+  /* BES maliyeti = ödenen katkı payı toplamı; girilmemişse değere eşit (kâr/zarar nötr) */
+  const cost = (a) => (isBes(a)
+    ? (Number(a.contribution) > 0 ? Number(a.contribution) : bes(a).total)
+    : (Number(a.quantity) || 0) * (Number(a.unitCost) || 0));
+
+  /* Risk/enflasyon analizi için en alt seviye pozisyonlar: BES fonları ayrı ayrı sayılır */
+  function exposures(assets) {
+    const T = Store.ASSET_TYPES, F = Store.FUND_CATEGORIES;
+    const out = [];
+    for (const a of assets) {
+      if (isBes(a)) {
+        for (const f of a.funds) if (fundIncluded(a, f)) {
+          const c = F[f.category] || F.diger;
+          out.push({ value: fundValue(f), risk: c.risk, hedge: c.hedge });
+        }
+      } else out.push({ value: value(a), risk: T[a.type]?.risk ?? 2, hedge: !!T[a.type]?.hedge });
+    }
+    return out;
+  }
 
   function summary(assets) {
     let total = 0, totalCost = 0;
@@ -101,13 +136,25 @@ const Calc = (() => {
     const typeCount = Object.values(s.byType).filter((v) => v > 0).length;
     if (typeCount < 3) flags.push({ level: "warn", text: `Yalnızca ${typeCount} varlık sınıfı var; çeşitlendirme düşük.` });
 
-    const highRisk = assets.filter((a) => types[a.type]?.risk >= 3).reduce((t, a) => t + value(a), 0) / s.total;
+    const exp = exposures(assets);
+    const highRisk = exp.filter((e) => e.risk >= 3).reduce((t, e) => t + e.value, 0) / s.total;
     const limit = RISK_LIMITS[settings.riskProfile] ?? 0.4;
     if (highRisk > limit) flags.push({ level: highRisk > limit * 1.5 ? "crit" : "warn", text: `Yüksek riskli varlık payı %${pct0(highRisk)}; risk profiliniz için önerilen üst sınır ~%${pct0(limit)}.` });
     else flags.push({ level: "ok", text: `Yüksek riskli varlık payı %${pct0(highRisk)}, risk profilinizle uyumlu.` });
 
-    const hedge = assets.filter((a) => types[a.type]?.hedge).reduce((t, a) => t + value(a), 0) / s.total;
+    const hedge = exp.filter((e) => e.hedge).reduce((t, e) => t + e.value, 0) / s.total;
     if (settings.inflation >= 15 && hedge < 0.3) flags.push({ level: "warn", text: `Enflasyona karşı korumalı varlık (altın, döviz, hisse, gayrimenkul vb.) payı %${pct0(hedge)}; reel değer kaybı riski.` });
+
+    // BES: uzun vadeli birikimin büyük kısmı düşük getirili fonlarda mı?
+    for (const a of assets.filter(isBes)) {
+      const b = bes(a);
+      if (b.total <= 0) continue;
+      const low = a.funds.filter((f) => fundIncluded(a, f) && (Store.FUND_CATEGORIES[f.category] || {}).risk === 1)
+        .reduce((t, f) => t + fundValue(f), 0) / b.total;
+      if (low > 0.7 && (Number(settings.horizon) || 10) >= 5) {
+        flags.push({ level: "warn", text: `“${a.name}” BES hesabının %${pct0(low)}'i başlangıç/para piyasası/borçlanma fonlarında; uzun vadede enflasyonun altında kalma riski.` });
+      }
+    }
 
     if (w("nakit") > 0.15 && settings.inflation > 5) flags.push({ level: "warn", text: `Getirisiz nakit payı %${pct0(w("nakit"))}; %${settings.inflation} enflasyonda reel olarak eriyor.` });
 
@@ -144,7 +191,7 @@ const Calc = (() => {
 
   const pct0 = (x) => Math.round(x * 100);
 
-  return { value, cost, summary, realRate, monthlyRate, fv, monthsToTarget, requiredMonthly, goal, healthFlags, period };
+  return { value, cost, isBes, bes, fundValue, fundIncluded, exposures, summary, realRate, monthlyRate, fv, monthsToTarget, requiredMonthly, goal, healthFlags, period };
 })();
 
 /* Biçimlendirme yardımcıları */
