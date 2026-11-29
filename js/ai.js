@@ -36,6 +36,14 @@ BES (bireysel emeklilik) kuralları:
 - Otomatik katılımda (OKS) başlangıç fonundan çıkış ve fon değiştirme koşulları farklı olabilir; kullanıcıyı kurumuyla teyit etmeye yönlendir.
 - Belirli bir fon kodu önerirsen yalnızca o kurumun sunduğu fonlardan öner ve güncel fon listesinden/getirilerinden (TEFAS, kurum sitesi) doğrulanması gerektiğini belirt. Emin değilsen kategori düzeyinde öner.
 
+Yeni para yerleştirme (kullanıcı "elime şu tutar geçti" dediğinde):
+- Önce acil durum fonunu (3–6 aylık harcama, likit) ve yakın tarihli hedefleri kontrol et; eksikse önceliği oraya ver.
+- Yeni parayı mevcut dağılımı risk profiline ve hedeflere doğru dengelemek için kullan (satış yapmadan, vergi/maliyet doğurmadan dengeleme).
+- Hedeflerin para birimini (TRY/USD/EUR) dikkate al; döviz hedefleri için döviz bazlı araçları değerlendir.
+- BES'e ek katkının devlet katkısı avantajını ve şartlarını (güncel oran/limit web'den teyit edilerek) değerlendir.
+- Mevcut fonlarına ekleme ile yeni araç (mevduat, para piyasası, altın, döviz, hisse/endeks fonları, Eurobond vb.) seçeneklerini güncel getirileriyle karşılaştır; kaynak ve tarih belirt.
+- Somut bir dağıtım tablosu ver (araç, tutar, %, neden, risk, likidite) ve 2–3 alternatif senaryo sun; düzenli (aylık) tutarlar için otomatik talimat önerisi ekle. Kararı kullanıcıya bırak.
+
 Birikimli hayat sigortası kuralları ("sigorta" alanı):
 - Bu poliçeler hayat teminatı + döviz bazlı birikimdir; prim ödemeleri gelir vergisi matrahından indirilebilir (kullanıcı bunu ikincil görüyor).
 - Değerlendirirken ima edilen yıllık döviz getirisini (ima_edilen_yillik_getiri_doviz_yuzde) güncel döviz alternatifleriyle (ör. döviz mevduatı, ABD hazine bonosu, döviz fonları) ve döviz enflasyonuyla karşılaştır; hayat teminatının ve vergi avantajının değerini ayrıca belirt.
@@ -109,6 +117,7 @@ Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kul
         maliyet_tl: Math.round(c),
         kar_zarar_yuzde: c > 0 && !(Calc.isBes(a) && !(Number(a.contribution) > 0)) ? +(((v - c) / c) * 100).toFixed(1) : null,
         ...(anon || !a.note ? {} : { not: a.note }),
+        ...(a.type === "fon" && Store.FUND_CATEGORIES[a.category] ? { fon_kategorisi: Store.FUND_CATEGORIES[a.category].label, risk_1_4: Store.FUND_CATEGORIES[a.category].risk } : {}),
         ...(Calc.isBes(a) ? { bes: besContext(a, anon) } : {}),
         ...(Calc.isPolicy(a) ? { sigorta: policyContext(a, anon) } : {}),
       }));
@@ -117,7 +126,8 @@ Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kul
     const goals = d.goals.map((g) => {
       const r = Calc.goal(g, s.total, st.inflation);
       return {
-        hedef: g.name, tip: g.kind, hedef_tutar_bugunun_parasiyla: Math.round(r.target), mevcut: Math.round(r.current),
+        hedef: g.name, tip: g.kind, para_birimi: r.cur, ...(r.cur !== "TRY" ? { doviz_enflasyonu_yuzde: +(r.infl * 100).toFixed(2) } : {}),
+        hedef_tutar_bugunun_parasiyla: Math.round(r.target), mevcut: Math.round(r.current),
         ilerleme_yuzde: +(r.progress * 100).toFixed(1), aylik_katki: r.monthly,
         beklenen_nominal_getiri_yuzde: Number(g.expectedReturn), reel_getiri_yuzde: +(r.real * 100).toFixed(2),
         hedefe_kalan_sure_ay: isFinite(r.monthsToTarget) ? r.monthsToTarget : "ulaşılamıyor",
@@ -208,6 +218,15 @@ Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kul
     policy: (name) => ({
       title: `Sigorta değerlendirmesi: ${name}`, web: true,
       prompt: `"${name}" birikimli hayat sigortası poliçemi değerlendir: ima edilen yıllık döviz getirisini güncel döviz alternatifleriyle (web'den güncel oranlar; kaynak ve tarih belirt) ve döviz enflasyonuyla karşılaştır; hayat teminatı ve vergi avantajını hesaba kat. Devam etmek, prim ödemesiz hale getirmek ve erken çıkış (iştira) seçeneklerini artı/eksileriyle karşılaştır ve portföyümdeki yerini (döviz payı, likidite) yorumla.`,
+    }),
+    invest: ({ amount, cur, tl, recurring, horizon, note }) => ({
+      title: `Yatırım önerisi: ${amount.toLocaleString("tr-TR")} ${cur}${recurring ? " / ay" : ""}`, web: true,
+      prompt: `Elime ${recurring ? "her ay düzenli olarak " : "tek seferlik "}${amount.toLocaleString("tr-TR")} ${cur}${cur !== "TRY" ? ` (≈ ${Math.round(tl).toLocaleString("tr-TR")} TL, TCMB kuru)` : ""} yatırım yapılabilecek para geçiyor.` +
+        ` Bu paraya ihtiyaç duyabileceğim süre: ${horizon}.${note ? ` Ek not: ${note}.` : ""}\n` +
+        `Bu tutarı nerede değerlendirmeliyim? Mevcut portföyüm, hedeflerim, risk profilim ve acil durum fonuma göre somut bir dağıtım planı öner:` +
+        ` (1) önce durum tespiti (acil fon, hedeflere uzaklık, dağılımdaki sapmalar); (2) dağıtım tablosu (araç/fon, tutar, %, neden, risk 1–4, likidite);` +
+        ` (3) mevcut fonlarıma ekleme ile yeni araç seçeneklerini güncel getirileriyle karşılaştır (web'den, kaynak ve tarih belirt);` +
+        ` (4) temkinli / dengeli / büyüme olmak üzere 3 kısa alternatif senaryo;${recurring ? " (5) her ay için otomatik talimat önerisi ve ne zaman gözden geçirmem gerektiği;" : ""} son olarak dikkat edilmesi gereken riskler.`,
     }),
     opportunity: (idea) => ({ title: "Fırsat analizi: " + idea.slice(0, 60), prompt: `Şu yatırım fikrini/fırsatını değerlendir: "${idea}".\nAlternatifleriyle karşılaştır (getiri potansiyeli, risk, likidite, maliyet/vergi, enflasyona karşı koruma), mevcut portföyümle uyumunu ve portföyde ne kadar pay mantıklı olabileceğini değerlendir. Sonunda net bir "uyum puanı (1–10)" ve gerekçesini ver.` }),
     report: (periodLabel, reportText) => ({ title: `${periodLabel} rapor yorumu`, prompt: `Aşağıdaki ${periodLabel.toLowerCase()} raporumu yorumla: öne çıkanlar, dikkat edilmesi gerekenler ve bir sonraki dönem için 2–3 somut aksiyon önerisi. Kısa tut.\n\n${reportText}` }),
