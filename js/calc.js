@@ -4,7 +4,13 @@ const Calc = (() => {
 
   /* BES hesabı fon bazında tutuluyorsa değer fonlardan hesaplanır */
   const isBes = (a) => a.type === "bes" && Array.isArray(a.funds) && a.funds.length > 0;
-  const fundValue = (f) => (Number(f.units) || 0) * (Number(f.price) || 0);
+  /* Otomatik fiyat (js/prices.js) varsa elle girilen fiyatın önüne geçer */
+  const hasPrices = () => typeof Prices !== "undefined";
+  const fundLive = (f) => (hasPrices() && f.code ? Prices.fund(f.code) : null);
+  const fundPrice = (f) => { const l = fundLive(f); return l ? l.price : Number(f.price) || 0; };
+  const fundValue = (f) => (Number(f.units) || 0) * fundPrice(f);
+  const live = (a) => (hasPrices() ? Prices.forAsset(a) : null);
+  const unitPrice = (a) => { const l = live(a); return l ? l.price : Number(a.unitPrice) || 0; };
   const fundIncluded = (a, f) => f.sub !== "devlet" || a.includeState !== false;
 
   function bes(a) {
@@ -72,7 +78,7 @@ const Calc = (() => {
 
   const value = (a) => (isBes(a) ? bes(a).total
     : isPolicy(a) ? policy(a).valueTry
-    : (Number(a.quantity) || 0) * (Number(a.unitPrice) || 0));
+    : (Number(a.quantity) || 0) * unitPrice(a));
   /* BES maliyeti = ödenen katkı payı toplamı; girilmemişse değere eşit (kâr/zarar nötr).
      Sigorta maliyeti = ödenen toplam TL (girildiyse), yoksa ödenen primlerin bugünkü kur karşılığı. */
   const cost = (a) => (isBes(a) ? (Number(a.contribution) > 0 ? Number(a.contribution) : bes(a).total)
@@ -237,8 +243,25 @@ const Calc = (() => {
       else if (p.basis === "paid" && p.surrender < p.paidFx) flags.push({ level: "warn", text: `“${a.name}” portföyde ödenen primlerle gösteriliyor; bugün çıkılırsa %${p.deductionPct ?? "?"} kesintiyle ${Math.round(p.surrender * (p.rate || 0)).toLocaleString("tr-TR")} TL alınır.` });
     }
 
-    const stale = assets.filter((a) => !isPolicy(a) && Date.now() - new Date(a.updatedAt).getTime() > 30 * 864e5);
-    if (stale.length) flags.push({ level: "warn", text: `${stale.length} varlığın fiyatı 30 günden uzun süredir güncellenmedi.` });
+    // Fiyat güncelliği: otomatik fiyatlı varlıklarda fiyat tarihi, elle fiyatlılarda son düzenleme
+    const daysOld = (d) => (d ? (Date.now() - new Date(d).getTime()) / 864e5 : Infinity);
+    const noSource = [], oldAuto = [], oldManual = [];
+    for (const a of assets) {
+      if (isPolicy(a)) continue;
+      if (isBes(a)) {
+        const missing = a.funds.filter((f) => !fundLive(f));
+        if (hasPrices() && Prices.loaded("funds") && missing.length) noSource.push(`${a.name} (${missing.map((f) => f.code || "kodsuz").join(", ")})`);
+        else if (a.funds.some((f) => daysOld(fundLive(f)?.date) > 5)) oldAuto.push(a.name);
+        continue;
+      }
+      const l = live(a);
+      if (l) { if (daysOld(l.date) > 5) oldAuto.push(a.name); }
+      else if (hasPrices() && Prices.expectsLive(a)) noSource.push(a.name);
+      else if (daysOld(a.updatedAt) > 30) oldManual.push(a.name);
+    }
+    if (noSource.length) flags.push({ level: "warn", text: `Otomatik fiyat bulunamadı, elle girilen fiyat kullanılıyor: ${noSource.join("; ")}. Fon/hisse kodunu kontrol edin.` });
+    if (oldAuto.length) flags.push({ level: "warn", text: `Otomatik fiyatı 5 günden eski: ${oldAuto.join(", ")} (kaynak güncellenmemiş olabilir).` });
+    if (oldManual.length) flags.push({ level: "warn", text: `${oldManual.length} varlığın elle girilen fiyatı 30 günden uzun süredir güncellenmedi.` });
 
     return flags;
   }
@@ -268,7 +291,7 @@ const Calc = (() => {
 
   const pct0 = (x) => Math.round(x * 100);
 
-  return { value, cost, isPolicy, policy, fxRate, isBes, bes, fundValue, fundIncluded, exposures, summary, realRate, monthlyRate, fv, monthsToTarget, requiredMonthly, goal, healthFlags, period };
+  return { value, cost, live, unitPrice, fundLive, fundPrice, isPolicy, policy, fxRate, isBes, bes, fundValue, fundIncluded, exposures, summary, realRate, monthlyRate, fv, monthsToTarget, requiredMonthly, goal, healthFlags, period };
 })();
 
 /* Biçimlendirme yardımcıları */
