@@ -1,0 +1,169 @@
+/* AI Servet Danışmanı — Claude API (resmi Anthropic SDK, tarayıcıdan doğrudan).
+   Yalnızca kullanıcı bir AI işlemi başlattığında çağrılır. Hesaplamalar Calc ile yapılır,
+   AI'a hazır sonuçlar gönderilir. */
+const AI = (() => {
+  const SDK_URL = "https://esm.sh/@anthropic-ai/sdk@0.60.0";
+  const FALLBACK_MODELS = ["claude-opus-5-5", "claude-sonnet-5-5", "claude-fable-5-2"];
+  let sdkPromise = null;
+
+  async function getClient() {
+    const apiKey = Store.getApiKey();
+    if (!apiKey) throw new Error("AI özelliklerini kullanmak için Ayarlar'dan Anthropic API anahtarınızı girin.");
+    sdkPromise = sdkPromise || import(SDK_URL);
+    const { default: Anthropic } = await sdkPromise;
+    // Kişisel, yerel kullanım: anahtar yalnızca bu tarayıcıda ve doğrudan api.anthropic.com'a gider.
+    return new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
+  }
+
+  const SYSTEM = `Sen kullanıcının kişisel "AI Servet Yöneticisi"sin. Türkçe, net ve uygulanabilir yanıt ver.
+
+Rolün:
+- Kullanıcının portföyünü analiz etmek, riskleri belirlemek, finansal özgürlük hedefi için strateji önermek ve yatırım fikirlerini mevcut portföye uyumu açısından değerlendirmek.
+
+Kesin kurallar:
+- Getiri garantisi verme; her öneride ana riskleri ve belirsizliği belirt.
+- Son kararın kullanıcıya ait olduğunu unutma; alım-satım emri verme veya "şimdi al/sat" gibi kesin direktifler yerine gerekçeli seçenekler sun.
+- Borç, kredi veya kaldıraç önerme; borç takibi bu uygulamanın kapsamı dışındadır.
+- Getirileri ve projeksiyonları enflasyonu dikkate alarak reel (enflasyondan arındırılmış) olarak değerlendir. Kullanıcının enflasyon varsayımını kullan.
+- Sana verilen sayısal değerler uygulamanın deterministik hesaplarıdır; bunları doğru kabul et, kendi tahminlerinle değiştirme. Yeni bir hesap yaparsan formülünü kısaca göster.
+- Kullanıcının risk profilini, yatırım ufkunu ve acil durum fonunu gözet.
+- Bilmediğin güncel piyasa verilerini uydurma; web araması yaptıysan kaynak ve tarih belirt, yapmadıysan "güncel veriyi kontrol edin" de.
+
+Biçim: Kısa bir özetle başla, ardından başlıklar ve madde işaretleri kullan. Somut sayılar ver (TL ve portföy yüzdesi). Gereksiz uzatma.`;
+
+  /* Portföy bağlamı: AI'a gönderilen tek veri paketi */
+  function buildContext() {
+    const d = Store.data, s = Calc.summary(d.assets), st = d.settings;
+    const T = Store.ASSET_TYPES;
+    const anon = !!st.anonymize;
+    const assets = d.assets
+      .map((a, i) => ({ a, v: Calc.value(a), c: Calc.cost(a), i }))
+      .sort((x, y) => y.v - x.v)
+      .map(({ a, v, c }, i) => ({
+        ad: anon ? `${T[a.type]?.label || a.type} #${i + 1}` : a.name,
+        tur: T[a.type]?.label || a.type,
+        deger_tl: Math.round(v),
+        pay: +(s.total ? (v / s.total) * 100 : 0).toFixed(1),
+        maliyet_tl: Math.round(c),
+        kar_zarar_yuzde: c > 0 ? +(((v - c) / c) * 100).toFixed(1) : null,
+        ...(anon || !a.note ? {} : { not: a.note }),
+      }));
+    const allocation = Object.entries(s.byType).sort((a, b) => b[1] - a[1])
+      .map(([k, v]) => ({ tur: T[k]?.label || k, deger_tl: Math.round(v), pay: +((v / (s.total || 1)) * 100).toFixed(1) }));
+    const goals = d.goals.map((g) => {
+      const r = Calc.goal(g, s.total, st.inflation);
+      return {
+        hedef: g.name, tip: g.kind, hedef_tutar_bugunun_parasiyla: Math.round(r.target), mevcut: Math.round(r.current),
+        ilerleme_yuzde: +(r.progress * 100).toFixed(1), aylik_katki: r.monthly,
+        beklenen_nominal_getiri_yuzde: Number(g.expectedReturn), reel_getiri_yuzde: +(r.real * 100).toFixed(2),
+        hedefe_kalan_sure_ay: isFinite(r.monthsToTarget) ? r.monthsToTarget : "ulaşılamıyor",
+        ...(g.targetDate ? { hedef_tarih: g.targetDate, gerekli_aylik_katki: isFinite(r.requiredMonthly) ? Math.round(r.requiredMonthly) : null, hedef_tarihte_tahmini_deger: Math.round(r.projectedAtDate), yolunda_mi: r.onTrack } : {}),
+      };
+    });
+    const perf = [1, 7, 30, 365].map((days) => {
+      const p = Calc.period(d.snapshots, days, s, st.inflation);
+      return p ? { donem_gun: days, baslangic: p.from, nominal_degisim_yuzde: +(p.nominal * 100).toFixed(2), reel_degisim_yuzde: +(p.real * 100).toFixed(2), yeni_yatirim_tl: Math.round(p.costChange), piyasa_etkisi_tl: Math.round(p.market) } : null;
+    }).filter(Boolean);
+    const flags = Calc.healthFlags(d.assets, s, st).map((f) => `[${f.level}] ${f.text}`);
+
+    return {
+      tarih: Store.today(),
+      kullanici: {
+        risk_profili: st.riskProfile, yillik_enflasyon_varsayimi_yuzde: st.inflation,
+        aylik_harcama_tl: st.monthlyExpense || null, aylik_yatirim_kapasitesi_tl: st.monthlySaving || null,
+        yas: st.age || null, yatirim_ufku_yil: st.horizon || null,
+      },
+      ozet: { toplam_deger_tl: Math.round(s.total), toplam_maliyet_tl: Math.round(s.cost), kar_zarar_tl: Math.round(s.pl), kar_zarar_yuzde: +(s.plPct * 100).toFixed(2) },
+      dagilim: allocation, varliklar: assets, hedefler: goals, performans: perf, kural_tabanli_uyarilar: flags,
+    };
+  }
+
+  function contextMessage() {
+    return `<portfoy_verisi>\n${JSON.stringify(buildContext(), null, 1)}\n</portfoy_verisi>`;
+  }
+
+  /* Tek bir AI çağrısı (akışlı). onText: metin parçacıkları için geri çağırma. */
+  async function run(messages, { web = false, onText, signal } = {}) {
+    const client = await getClient();
+    const model = Store.data.settings.model || "claude-opus-5-5";
+    const params = {
+      model,
+      max_tokens: 16000,
+      system: SYSTEM,
+      output_config: { effort: "medium" },
+      messages: [...messages],
+    };
+    if (web) params.tools = [{ type: "web_search_20260209", name: "web_search", max_uses: 5 }];
+    if (FALLBACK_MODELS.includes(model)) {
+      // Güvenlik sınıflandırıcısı reddederse istek sunucu tarafında uygun modele yönlendirilir.
+      params.betas = ["server-side-fallback-2026-07-01"];
+      params.fallbacks = "default";
+    }
+
+    let text = "";
+    // Web araması uzun sürerse API "pause_turn" ile durur; kaldığı yerden devam ettir.
+    for (let i = 0; i < 4; i++) {
+      const stream = client.beta.messages.stream(params, { signal });
+      stream.on("text", (t) => { text += t; onText && onText(text); });
+      const msg = await stream.finalMessage();
+      if (msg.stop_reason === "pause_turn") {
+        params.messages = [...params.messages, { role: "assistant", content: msg.content }];
+        continue;
+      }
+      if (msg.stop_reason === "refusal") throw new Error("Model bu isteği yanıtlamayı reddetti. Soruyu farklı ifade etmeyi deneyin.");
+      if (msg.stop_reason === "max_tokens") text += "\n\n_(Yanıt uzunluk sınırına ulaştı.)_";
+      const sources = msg.content
+        .filter((b) => b.type === "web_search_tool_result" && Array.isArray(b.content))
+        .flatMap((b) => b.content.map((r) => ({ title: r.title, url: r.url })));
+      return { text, sources, usage: msg.usage, model: msg.model };
+    }
+    return { text, sources: [], usage: null, model };
+  }
+
+  /* Hazır görev şablonları */
+  const TASKS = {
+    analysis: { title: "Portföy analizi", prompt: "Portföyümü kapsamlı analiz et: güçlü/zayıf yönler, varlık dağılımının risk profilime uygunluğu, enflasyona karşı reel durum, hedeflerime göre durum ve öncelikli 3–5 öneri." },
+    risk: { title: "Risk değerlendirmesi", prompt: "Portföyümün risklerini değerlendir: yoğunlaşma, piyasa, kur, enflasyon, likidite ve acil durum fonu riskleri. Her riski düşük/orta/yüksek olarak derecelendir ve azaltma seçenekleri sun." },
+    strategy: { title: "Finansal özgürlük stratejisi", prompt: "Hedeflerim ve mevcut durumuma göre finansal özgürlüğe ulaşmak için kişisel bir strateji oluştur: hedef varlık dağılımı, aylık yatırım planı, reel getiri varsayımlarıyla kötümser/baz/iyimser senaryolar ve izleme kriterleri." },
+    rebalance: { title: "Dengeleme önerisi", prompt: "Risk profilime göre bir hedef varlık dağılımı öner ve mevcut dağılımla farkını tablo halinde göster (mevcut %, hedef %, fark TL). Mümkünse yeni katkılarla dengelemeyi önceliklendir. Bu bir öneri; kararı ben vereceğim." },
+    opportunity: (idea) => ({ title: "Fırsat analizi: " + idea.slice(0, 60), prompt: `Şu yatırım fikrini/fırsatını değerlendir: "${idea}".\nAlternatifleriyle karşılaştır (getiri potansiyeli, risk, likidite, maliyet/vergi, enflasyona karşı koruma), mevcut portföyümle uyumunu ve portföyde ne kadar pay mantıklı olabileceğini değerlendir. Sonunda net bir "uyum puanı (1–10)" ve gerekçesini ver.` }),
+    report: (periodLabel, reportText) => ({ title: `${periodLabel} rapor yorumu`, prompt: `Aşağıdaki ${periodLabel.toLowerCase()} raporumu yorumla: öne çıkanlar, dikkat edilmesi gerekenler ve bir sonraki dönem için 2–3 somut aksiyon önerisi. Kısa tut.\n\n${reportText}` }),
+  };
+
+  return { run, contextMessage, buildContext, TASKS };
+})();
+
+/* Minimal ve güvenli markdown → HTML (önce HTML kaçışı yapılır) */
+function renderMarkdown(src) {
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const inline = (s) => esc(s)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>")
+    .replace(/(^|\s)_([^_\n]+)_(?=\s|$|[.,;:])/g, "$1<em>$2</em>")
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>');
+  const lines = String(src || "").replace(/\r/g, "").split("\n");
+  let html = "", list = null, para = [];
+  const flushPara = () => { if (para.length) { html += `<p>${para.map(inline).join("<br>")}</p>`; para = []; } };
+  const closeList = () => { if (list) { html += `</${list}>`; list = null; } };
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
+    if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {
+      flushPara(); closeList();
+      const cells = (l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim());
+      html += "<table><thead><tr>" + cells(line).map((c) => `<th>${inline(c)}</th>`).join("") + "</tr></thead><tbody>";
+      i += 2;
+      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) { html += "<tr>" + cells(lines[i]).map((c) => `<td>${inline(c)}</td>`).join("") + "</tr>"; i++; }
+      i--; html += "</tbody></table>"; continue;
+    }
+    let m;
+    if ((m = line.match(/^(#{1,4})\s+(.*)/))) { flushPara(); closeList(); const n = Math.min(m[1].length + 1, 4); html += `<h${n}>${inline(m[2])}</h${n}>`; continue; }
+    if ((m = line.match(/^\s*[-*•]\s+(.*)/))) { flushPara(); if (list !== "ul") { closeList(); html += "<ul>"; list = "ul"; } html += `<li>${inline(m[1])}</li>`; continue; }
+    if ((m = line.match(/^\s*\d+[.)]\s+(.*)/))) { flushPara(); if (list !== "ol") { closeList(); html += "<ol>"; list = "ol"; } html += `<li>${inline(m[1])}</li>`; continue; }
+    if (/^\s*(-{3,}|\*{3,})\s*$/.test(line)) { flushPara(); closeList(); html += "<hr>"; continue; }
+    if (!line.trim()) { flushPara(); closeList(); continue; }
+    closeList(); para.push(line);
+  }
+  flushPara(); closeList();
+  return html;
+}
