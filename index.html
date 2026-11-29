@@ -13,7 +13,7 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <title>Servet Yöneticim</title>
-  <link rel="stylesheet" href="css/app.css?v=202611291657">
+  <link rel="stylesheet" href="css/app.css?v=202611291732">
 </head>
 <body>
   <div class="app">
@@ -34,6 +34,11 @@
           <h1>Finansal Özet</h1>
           <div class="head-actions">
             <span class="muted small" id="dash-date"></span>
+            <div class="seg seg-ccy" id="ccy-seg" role="group" aria-label="Gösterim para birimi">
+              <button type="button" data-ccy="TRY" title="Türk lirası">₺</button>
+              <button type="button" data-ccy="USD" title="ABD doları (TCMB kuru)">$</button>
+              <button type="button" data-ccy="EUR" title="Euro (TCMB kuru)">€</button>
+            </div>
             <button class="btn icon-btn" id="btn-mask" type="button" aria-pressed="false" title="Tutarları gizle / göster"></button>
           </div>
         </header>
@@ -154,9 +159,11 @@
           <label>Aylık yatırım kapasitesi (TL)<input type="number" step="1" name="monthlySaving"></label>
           <label>Yaş<input type="number" step="1" name="age"></label>
           <label>Yatırım ufku (yıl)<input type="number" step="1" name="horizon"></label>
-          <label>USD/TL kuru<input type="number" step="any" min="0" name="fxUSD" placeholder="Örn: 42.50"></label>
-          <label>EUR/TL kuru<input type="number" step="any" min="0" name="fxEUR" placeholder="Örn: 49.10"></label>
-          <p class="muted small full" style="margin:-4px 0 0">Kurlar döviz bazlı sigorta poliçelerinin TL değerini hesaplamak için kullanılır; ara ara güncelleyin.</p>
+          <div class="full fx-box">
+            <div><b>Döviz kurları (TCMB)</b> <span class="muted small">— otomatik, döviz alış kuru</span></div>
+            <div id="fx-info" class="small"></div>
+            <button type="button" class="btn small" id="fx-refresh">Kurları yenile</button>
+          </div>
 
           <h2 class="full">AI Ayarları</h2>
           <label class="full">Anthropic API anahtarı
@@ -210,12 +217,13 @@
   <div id="toast" class="toast" hidden></div>
   <button id="sync-chip" class="sync-chip" type="button" hidden></button>
 
-  <script src="js/config.js?v=202611291657"></script>
-  <script src="js/store.js?v=202611291657"></script>
-  <script src="js/calc.js?v=202611291657"></script>
-  <script src="js/charts.js?v=202611291657"></script>
-  <script src="js/ai.js?v=202611291657"></script>
-  <script src="js/drive.js?v=202611291657"></script>
-  <script src="js/app.js?v=202611291657"></script>
+  <script src="js/config.js?v=202611291732"></script>
+  <script src="js/store.js?v=202611291732"></script>
+  <script src="js/rates.js?v=202611291732"></script>
+  <script src="js/calc.js?v=202611291732"></script>
+  <script src="js/charts.js?v=202611291732"></script>
+  <script src="js/ai.js?v=202611291732"></script>
+  <script src="js/drive.js?v=202611291732"></script>
+  <script src="js/app.js?v=202611291732"></script>
 </body>
 </html>
