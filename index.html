@@ -13,7 +13,7 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <title>Servet Yöneticim</title>
-  <link rel="stylesheet" href="css/app.css?v=202611291935">
+  <link rel="stylesheet" href="css/app.css?v=202612011936">
 </head>
 <body>
   <div class="app">
@@ -216,6 +216,20 @@
           </div>
         </div>
 
+        <div class="card" id="vault-card">
+          <h2>Drive Şifrelemesi</h2>
+          <p class="muted small">Drive'daki veri dosyası yalnızca sizin bildiğiniz bir parolayla, cihazınızda şifrelenir (AES-256-GCM). Google hesabınız ele geçirilse bile dosya okunamaz. Parola hiçbir yere gönderilmez ve saklanmaz; her cihazda bir kez girilir.</p>
+          <div class="drive-status"><span id="vault-dot" class="dot"></span><span id="vault-status-text"></span></div>
+          <div class="chips">
+            <button class="btn primary" id="vault-enable" type="button">Şifrelemeyi aç</button>
+            <button class="btn primary" id="vault-unlock" type="button">Parolayı gir</button>
+            <button class="btn" id="vault-change" type="button">Parolayı değiştir</button>
+            <button class="btn" id="vault-lock" type="button">Bu cihazda kilitle</button>
+            <button class="btn" id="vault-forgot" type="button">Parolayı unuttum</button>
+            <button class="btn danger" id="vault-disable" type="button">Şifrelemeyi kapat</button>
+          </div>
+        </div>
+
         <div class="card">
           <h2>Veri ve Yedekleme</h2>
           <p class="muted small">Bu cihazda her zaman yerel bir kopya tutulur (çevrimdışı çalışma için). Drive bağlı değilse veriler yalnızca bu tarayıcıdadır; düzenli yedek alın.</p>
@@ -236,14 +250,15 @@
   <div id="toast" class="toast" hidden></div>
   <button id="sync-chip" class="sync-chip" type="button" hidden></button>
 
-  <script src="js/config.js?v=202611291935"></script>
-  <script src="js/store.js?v=202611291935"></script>
-  <script src="js/rates.js?v=202611291935"></script>
-  <script src="js/prices.js?v=202611291935"></script>
-  <script src="js/calc.js?v=202611291935"></script>
-  <script src="js/charts.js?v=202611291935"></script>
-  <script src="js/ai.js?v=202611291935"></script>
-  <script src="js/drive.js?v=202611291935"></script>
-  <script src="js/app.js?v=202611291935"></script>
+  <script src="js/config.js?v=202612011936"></script>
+  <script src="js/store.js?v=202612011936"></script>
+  <script src="js/rates.js?v=202612011936"></script>
+  <script src="js/prices.js?v=202612011936"></script>
+  <script src="js/calc.js?v=202612011936"></script>
+  <script src="js/charts.js?v=202612011936"></script>
+  <script src="js/ai.js?v=202612011936"></script>
+  <script src="js/vault.js?v=202612011936"></script>
+  <script src="js/drive.js?v=202612011936"></script>
+  <script src="js/app.js?v=202612011936"></script>
 </body>
 </html>
