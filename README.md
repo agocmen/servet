@@ -1,6 +1,6 @@
 # Servet Yöneticim — Kişisel AI Wealth Manager (MVP)
 
-Sunucusuz, veritabansız, kurulumsuz kişisel servet yönetimi uygulaması.
+Sunucusuz, veritabanısız, kurulumsuz kişisel servet yönetimi uygulaması.
 
 ## Çalıştırma
 
