@@ -13,7 +13,7 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
   <title>Servet Yöneticim</title>
-  <link rel="stylesheet" href="css/app.css?v=202612011936">
+  <link rel="stylesheet" href="css/app.css?v=202612012034">
 </head>
 <body>
   <div class="app">
@@ -88,52 +88,55 @@
 
       <!-- AI -->
       <section id="view-ai" class="view">
-        <header class="view-head"><h1>AI Servet Danışmanı</h1></header>
-        <div class="notice">AI önerileri bilgilendirme amaçlıdır, yatırım tavsiyesi ve getiri garantisi değildir. Son karar her zaman sizindir; uygulama alım-satım yapmaz.</div>
-        <div class="card">
-          <h2>Hızlı Analizler</h2>
-          <div class="chips">
-            <button class="btn" data-ai="analysis">Portföyümü analiz et</button>
-            <button class="btn" data-ai="risk">Risk değerlendirmesi</button>
-            <button class="btn" data-ai="strategy">Finansal özgürlük stratejisi</button>
-            <button class="btn" data-ai="rebalance">Dengeleme önerisi</button>
-            <button class="btn" data-ai="bes">BES fon dağılımı önerisi</button>
-          </div>
+        <header class="view-head"><h1>AI Danışman</h1></header>
+        <p class="muted small ai-profile" id="ai-profile"></p>
+
+        <div class="ai-actions" role="group" aria-label="Ne yapmak istiyorsun?">
+          <button class="ai-action" type="button" data-act="review">
+            <span class="ai-ico" aria-hidden="true">⚖</span>
+            <span><b>Portföyümü değerlendir</b><small>Ne satayım, ne alayım?</small></span>
+          </button>
+          <button class="ai-action" type="button" data-act="invest" aria-expanded="false" aria-controls="ai-panel-invest">
+            <span class="ai-ico" aria-hidden="true">＋</span>
+            <span><b>Yeni param var</b><small>Hangi varlıklara yatırayım?</small></span>
+          </button>
+          <button class="ai-action" type="button" data-act="type" aria-expanded="false" aria-controls="ai-panel-type">
+            <span class="ai-ico" aria-hidden="true">◧</span>
+            <span><b>Varlık türüne göre danış</b><small>Hisse, fon, altın, döviz, BES…</small></span>
+          </button>
+          <button class="ai-action" type="button" data-act="rebuild">
+            <span class="ai-ico" aria-hidden="true">↻</span>
+            <span><b>Portföyümü baştan kur</b><small>Sıfırdan olsa neye yatırırdım?</small></span>
+          </button>
         </div>
-        <div class="card">
-          <h2>Yatırım Yapılacak Tutar</h2>
-          <p class="muted small" style="margin-top:-6px">Elinize geçen veya her ay ayırdığınız tutarı nerede değerlendirebileceğinize dair portföyünüze göre öneri alın.</p>
+
+        <div class="card ai-panel" id="ai-panel-invest" hidden>
           <form id="invest-form" class="invest-grid">
-            <label>Tutar<input id="inv-amount" type="number" step="any" min="1" required placeholder="Örn: 50000"></label>
+            <label>Tutar<input id="inv-amount" type="number" step="any" min="1" required placeholder="Örn: 50000" inputmode="decimal"></label>
             <label>Para birimi<select id="inv-cur"><option value="TRY">TL</option><option value="USD">USD</option><option value="EUR">EUR</option></select></label>
-            <label>Sıklık<select id="inv-recurring"><option value="0">Tek seferlik</option><option value="1">Her ay düzenli</option></select></label>
-            <label>Paraya ne zaman ihtiyaç olabilir?
-              <select id="inv-horizon">
-                <option>Bilmiyorum</option><option>1 yıldan kısa</option><option>1–3 yıl</option><option>3–10 yıl</option><option>10 yıldan uzun</option>
-              </select></label>
-            <label class="full">Not (isteğe bağlı)<input id="inv-note" placeholder="Örn: ikramiye; bir kısmını tatil için ayırmak istiyorum"></label>
-            <div class="full chips">
-              <button class="btn primary" type="submit">✦ Öneri al</button>
-              <button class="btn" type="button" id="inv-monthly">Aylık yatırım kapasitemi kullan</button>
-            </div>
+            <label class="span2">Not (isteğe bağlı)<input id="inv-note" placeholder="Örn: 2 yıl içinde bir kısmına ihtiyacım olabilir"></label>
+            <div class="full"><button class="btn primary" type="submit">✦ Öneri al</button></div>
           </form>
         </div>
-        <div class="card">
-          <h2>Fırsat Analizi</h2>
-          <form id="opp-form" class="row-form">
-            <input id="opp-input" placeholder="Örn: Altın fonu mu, ABD teknoloji ETF'i mi? / Yüksek faizli mevduat" required>
-            <label class="check"><input type="checkbox" id="opp-web" checked> Web'de araştır</label>
-            <button class="btn primary" type="submit">Değerlendir</button>
-          </form>
+
+        <div class="card ai-panel" id="ai-panel-type" hidden>
+          <p class="muted small" style="margin:0 0 10px">Bir tür seçin. Yalnızca o türdeki varlıklarınız değerlendirilir (hedefler dahil edilmez).</p>
+          <div class="chips" id="ai-types"></div>
+          <label class="ai-other">Portföyümde olmayan bir tür
+            <select id="ai-type-other"><option value="">Seçin…</option></select></label>
         </div>
-        <div class="card chat">
-          <div class="chat-head"><h2>Danışmanla Konuş</h2><button class="btn ghost small" id="chat-clear">Sohbeti temizle</button></div>
+
+        <div class="card chat" id="ai-chat">
+          <div class="chat-head"><h2>Danışmana Sor</h2><button class="btn ghost small" id="chat-clear">Temizle</button></div>
+          <div class="chips ai-presets" id="ai-presets"></div>
           <div id="chat-log" class="chat-log"></div>
           <form id="chat-form" class="row-form">
             <input id="chat-input" placeholder="Sorunuzu yazın…" required autocomplete="off">
+            <label class="check"><input type="checkbox" id="chat-web"> Web'de araştır</label>
             <button class="btn primary" type="submit" id="chat-send">Gönder</button>
           </form>
         </div>
+        <p class="muted small">AI önerileri bilgilendirme amaçlıdır; getiri garantisi yoktur. Son karar sizindir, uygulama alım-satım yapmaz.</p>
       </section>
 
       <!-- REPORTS -->
@@ -173,7 +176,6 @@
               <option value="agresif">Agresif</option>
             </select>
           </label>
-          <label>Aylık harcama (TL)<input type="number" step="1" name="monthlyExpense"></label>
           <label>Aylık yatırım kapasitesi (TL)<input type="number" step="1" name="monthlySaving"></label>
           <label>Yaş<input type="number" step="1" name="age"></label>
           <label>Yatırım ufku (yıl)<input type="number" step="1" name="horizon"></label>
@@ -250,15 +252,15 @@
   <div id="toast" class="toast" hidden></div>
   <button id="sync-chip" class="sync-chip" type="button" hidden></button>
 
-  <script src="js/config.js?v=202612011936"></script>
-  <script src="js/store.js?v=202612011936"></script>
-  <script src="js/rates.js?v=202612011936"></script>
-  <script src="js/prices.js?v=202612011936"></script>
-  <script src="js/calc.js?v=202612011936"></script>
-  <script src="js/charts.js?v=202612011936"></script>
-  <script src="js/ai.js?v=202612011936"></script>
-  <script src="js/vault.js?v=202612011936"></script>
-  <script src="js/drive.js?v=202612011936"></script>
-  <script src="js/app.js?v=202612011936"></script>
+  <script src="js/config.js?v=202612012034"></script>
+  <script src="js/store.js?v=202612012034"></script>
+  <script src="js/rates.js?v=202612012034"></script>
+  <script src="js/prices.js?v=202612012034"></script>
+  <script src="js/calc.js?v=202612012034"></script>
+  <script src="js/charts.js?v=202612012034"></script>
+  <script src="js/ai.js?v=202612012034"></script>
+  <script src="js/vault.js?v=202612012034"></script>
+  <script src="js/drive.js?v=202612012034"></script>
+  <script src="js/app.js?v=202612012034"></script>
 </body>
 </html>
