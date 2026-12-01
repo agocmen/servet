@@ -874,6 +874,7 @@
     auth: ["warn", "Google oturumu gerekli — eşitlemek için dokunun."],
     offline: ["warn", "Çevrimdışı — değişiklikler bağlantı gelince yüklenecek."],
     error: ["crit", "Eşitleme hatası"],
+    locked: ["warn", "Drive verisi şifreli — bu cihazda parola gerekli."],
   };
   function renderDrive() {
     const st = Drive.status, ds = Drive.state, [dot, text] = STATUS[st.code] || STATUS.off;
@@ -884,17 +885,110 @@
     if (!fromConfig && document.activeElement !== $("#drive-client")) $("#drive-client").value = Drive.clientId();
     $("#drive-dot").className = "dot " + dot;
     const last = ds.lastSync ? ` · Son eşitleme: ${new Date(ds.lastSync).toLocaleString("tr-TR", { dateStyle: "short", timeStyle: "short" })}` : "";
-    $("#drive-status-text").textContent = (st.code === "error" && st.message ? `${text}: ${st.message}` : text) + (ds.enabled ? last : "");
+    $("#drive-status-text").textContent = (st.code === "error" && st.message ? `${text}: ${st.message}` : st.code === "locked" && st.message ? st.message + "." : text) + (ds.enabled ? last : "");
     $("#drive-connect").hidden = ds.enabled && st.code !== "auth";
     $("#drive-connect").textContent = ds.enabled ? "Google ile oturum aç" : "Google Drive'a bağlan";
     $("#drive-sync").hidden = !ds.enabled;
     $("#drive-disconnect").hidden = !ds.enabled;
     // Her ekranda görünen küçük durum rozeti: yalnızca dikkat gerektiğinde
     const chip = $("#sync-chip");
-    const attention = ds.enabled && ["auth", "error", "offline", "syncing", "pending"].includes(st.code);
+    const attention = ds.enabled && ["auth", "error", "offline", "syncing", "pending", "locked"].includes(st.code);
     chip.hidden = !attention;
-    if (attention) chip.innerHTML = `<span class="dot ${dot}"></span>${{ auth: "Drive: oturum aç", error: "Drive: hata", offline: "Çevrimdışı", syncing: "Eşitleniyor…", pending: "Kaydediliyor…" }[st.code]}`;
+    if (attention) chip.innerHTML = `<span class="dot ${dot}"></span>${{ auth: "Drive: oturum aç", error: "Drive: hata", offline: "Çevrimdışı", syncing: "Eşitleniyor…", pending: "Kaydediliyor…", locked: "Drive: parola gir" }[st.code]}`;
+    renderVault();
   }
+
+  /* ---------- Drive şifrelemesi ---------- */
+  function renderVault() {
+    const ds = Drive.state, locked = Drive.status.code === "locked" || (Vault.enabled && !Vault.unlocked);
+    const vis = { enable: false, unlock: false, change: false, lock: false, forgot: false, disable: false };
+    let dot = "", text;
+    if (!Vault.supported()) text = "Bu tarayıcıda kullanılamaz (https veya localhost gerekir).";
+    else if (locked) {
+      dot = "warn"; text = Drive.status.code === "locked" && Drive.status.message ? Drive.status.message + "." : "Açık — bu cihazda kilitli; eşitlemek için parolayı girin.";
+      Object.assign(vis, { unlock: ds.enabled, forgot: ds.enabled });
+    } else if (Vault.enabled) {
+      dot = "ok"; text = "Açık — Drive'daki dosya şifreli, bu cihazda kilit açık.";
+      Object.assign(vis, { change: true, lock: true, disable: true });
+    } else {
+      text = ds.enabled ? "Kapalı — Drive'daki dosya şifresiz." : "Kapalı — önce Google Drive'a bağlanın.";
+      vis.enable = ds.enabled;
+    }
+    $("#vault-dot").className = "dot " + dot;
+    $("#vault-status-text").textContent = text;
+    for (const [k, v] of Object.entries(vis)) $("#vault-" + k).hidden = !v;
+  }
+
+  function passwordModal({ title, intro, confirmPw = true, button = "Tamam" }) {
+    return new Promise((resolve) => {
+      openModal(`
+        <h2>${title}</h2>
+        ${intro ? `<p class="hint full" style="margin:0">${intro}</p>` : ""}
+        <label class="full">Parola<input type="password" name="pw" required minlength="${confirmPw ? 8 : 1}" autocomplete="${confirmPw ? "new-password" : "current-password"}"></label>
+        ${confirmPw ? `<label class="full">Parola (tekrar)<input type="password" name="pw2" required autocomplete="new-password"></label>` : ""}
+        <div class="actions">${cancelBtn}<button class="btn primary" value="save">${button}</button></div>`,
+      (fd) => {
+        if (confirmPw && fd.pw !== fd.pw2) { alert("Parolalar eşleşmiyor."); return false; }
+        resolve(fd.pw);
+      });
+    });
+  }
+
+  async function vaultAction(busyMsg, fn) {
+    toast(busyMsg);
+    try { await fn(); } catch (e) { alert(e.message === "locked" ? "Drive verisi şifreli; önce parolayı girin." : e.message); }
+    renderDrive();
+  }
+  /* Değişiklikten önce Drive'daki son hali çekilmiş ve kilidi açık olmalı. */
+  async function freshSync() {
+    await Drive.connect();
+    if (Drive.status.code !== "ok") throw new Error("Önce Drive ile eşitleme tamamlanmalı: " + (Drive.status.message || Drive.status.code));
+  }
+
+  $("#vault-enable").addEventListener("click", async () => {
+    const pw = await passwordModal({ title: "Drive Şifrelemesini Aç", button: "Şifrele",
+      intro: "En az 8 karakter; uzun bir parola cümlesi önerilir. <b>Parolayı unutursanız Drive'daki dosya açılamaz</b> (bu cihazdaki kopyayla yeniden şifreleyebilirsiniz). Parolayı bir parola yöneticisinde saklayın. Diğer cihazlarınızda bir kez bu parola sorulacak." });
+    vaultAction("Şifreleniyor…", async () => {
+      await freshSync(); await Vault.setPassword(pw); await Drive.pushNow();
+      if (Drive.status.code === "ok") toast("Drive'daki dosya artık şifreli");
+    });
+  });
+  $("#vault-change").addEventListener("click", async () => {
+    const pw = await passwordModal({ title: "Parolayı Değiştir", button: "Değiştir",
+      intro: "Dosya yeni parolayla yeniden şifrelenir. Diğer cihazlarınızda yeni parola bir kez sorulacak." });
+    vaultAction("Yeniden şifreleniyor…", async () => {
+      await freshSync(); await Vault.setPassword(pw); await Drive.pushNow();
+      if (Drive.status.code === "ok") toast("Parola değiştirildi");
+    });
+  });
+  $("#vault-unlock").addEventListener("click", async () => {
+    const pw = await passwordModal({ title: "Drive Parolası", confirmPw: false, button: "Kilidi aç",
+      intro: "Drive'daki veri dosyası şifreli. Bu cihazda bir kez parolayı girin; sonraki açılışlarda sorulmaz." });
+    vaultAction("Parola doğrulanıyor…", async () => {
+      await Drive.unlock(pw);
+      if (Drive.status.code === "ok") toast("Kilit açıldı, eşitlendi");
+    });
+  });
+  $("#vault-lock").addEventListener("click", () => {
+    if (!confirm("Bu cihazdaki şifre anahtarı silinsin mi? Eşitleme için parolayı yeniden girmeniz gerekir. (Bu cihazdaki yerel veri kopyası silinmez.)")) return;
+    vaultAction("Kilitlendi", () => Vault.lock());
+  });
+  $("#vault-forgot").addEventListener("click", async () => {
+    if (!confirm("Drive'daki şifreli dosyanın üzerine BU CİHAZDAKİ veriler yeni bir parolayla şifrelenerek yazılacak.\n\nDiğer cihazlarda yapılıp bu cihaza henüz gelmemiş değişiklikler kaybolur. Devam edilsin mi?")) return;
+    const pw = await passwordModal({ title: "Yeni Parola Belirle", button: "Üzerine yaz",
+      intro: "Diğer cihazlarınızda bu yeni parola sorulacak." });
+    vaultAction("Şifreleniyor…", async () => {
+      await Vault.setPassword(pw); await Drive.overwrite();
+      toast("Drive'a yeni parolayla yazıldı");
+    });
+  });
+  $("#vault-disable").addEventListener("click", () => {
+    if (!confirm("Şifreleme kapatılsın mı? Drive'daki dosya şifresiz olarak yeniden yazılır; diğer cihazlarınız da onay sorduktan sonra şifresiz moda geçer.")) return;
+    vaultAction("Şifre kaldırılıyor…", async () => {
+      await freshSync(); await Vault.disable(); await Drive.pushNow();
+      if (Drive.status.code === "ok") toast("Şifreleme kapatıldı");
+    });
+  });
   async function driveAction(fn) {
     try {
       const cid = $("#drive-client").value.trim();
@@ -907,7 +1001,7 @@
   }
   $("#drive-connect").addEventListener("click", () => driveAction(() => Drive.connect()));
   $("#drive-sync").addEventListener("click", () => driveAction(() => Drive.connect()));
-  $("#sync-chip").addEventListener("click", () => driveAction(() => Drive.connect()));
+  $("#sync-chip").addEventListener("click", () => Drive.status.code === "locked" ? $("#vault-unlock").click() : driveAction(() => Drive.connect()));
   $("#drive-disconnect").addEventListener("click", () => {
     if (confirm("Google Drive bağlantısı kesilsin mi? Veriler bu cihazda ve Drive'da kalmaya devam eder; yalnızca eşitleme durur.")) { Drive.disconnect(); renderDrive(); }
   });
@@ -920,6 +1014,7 @@
   refresh();
   Drive.init();
   renderDrive();
+  Vault.load().then(renderVault);
   Rates.refresh().then(renderFx);
   Prices.refresh().then(renderFx);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { Rates.refresh(); Prices.refresh(); } });
