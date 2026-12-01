@@ -6,13 +6,15 @@ const Store = (() => {
   const SCHEMA_VERSION = 1;
 
   const ASSET_TYPES = {
-    nakit:       { label: "Nakit",            mode: "tutar", risk: 1, hedge: false },
+    // "para" modu: currency (TRY|USD|EUR), quantity = o para birimindeki tutar, unitCost = ortalama alış kuru (TL),
+    // unitPrice = son bilinen kur (TCMB otomatik). TRY'de kur 1. currency "XXX" → kur elle (unitPrice).
+    nakit:       { label: "Nakit (TL)",       mode: "para",  risk: 1, hedge: false },
     mevduat:     { label: "Banka / Mevduat",  mode: "tutar", risk: 1, hedge: false },
     fon:         { label: "Yatırım Fonu",     mode: "adet",  risk: 2, hedge: false },
     hisse:       { label: "Hisse Senedi",     mode: "adet",  risk: 3, hedge: true  },
     bes:         { label: "BES / OKS",        mode: "bes",   risk: 2, hedge: false },
     altin:       { label: "Altın",            mode: "adet",  risk: 2, hedge: true  },
-    doviz:       { label: "Döviz",            mode: "adet",  risk: 2, hedge: true  },
+    doviz:       { label: "Döviz",            mode: "para",  risk: 2, hedge: true  },
     kripto:      { label: "Kripto",           mode: "adet",  risk: 4, hedge: true  },
     gayrimenkul: { label: "Gayrimenkul",      mode: "tutar", risk: 2, hedge: true  },
     sigorta:     { label: "Birikimli Hayat Sigortası", mode: "sigorta", risk: 1, hedge: true },
@@ -57,6 +59,22 @@ const Store = (() => {
 
   let data = null;
 
+  /* Nakit/döviz para birimli kayda (2026-12): eski TL tutarlı nakit → TRY; eski adetli döviz → addan USD/EUR çıkarılır
+     (adet = döviz tutarı, ortalama alış fiyatı = ortalama kur olduğundan değerler aynen kalır). Bulunamazsa kur elle ("XXX"). */
+  function migrateCash(a) {
+    if (!a || !["nakit", "doviz"].includes(a.type)) return a;
+    // Nakit yalnızca TL; yabancı para Döviz türündedir
+    if (a.type === "nakit" && a.currency && a.currency !== "TRY") return { ...a, type: "doviz" };
+    if (a.currency) return a;
+    if (a.type === "nakit") {
+      const v = (Number(a.quantity) || 0) * (Number(a.unitPrice) || 0);
+      return { ...a, currency: "TRY", quantity: v, unitPrice: 1, unitCost: 1 };
+    }
+    const s = `${a.code || ""} ${a.name || ""}`.toLocaleUpperCase("tr");
+    const cur = /EUR|AVRO|€/.test(s) ? "EUR" : /USD|DOLAR|\$/.test(s) ? "USD" : "XXX";
+    return { ...a, currency: cur, ...(cur === "XXX" ? { manualPrice: true } : {}) };
+  }
+
   function migrate(d) {
     const base = defaults();
     // Harcama takibi kapsam dışı (2026-12): eski kayıtlardaki aylık harcama alanı atılır.
@@ -65,7 +83,7 @@ const Store = (() => {
       ...base, ...d,
       version: SCHEMA_VERSION,
       settings: { ...base.settings, ...settings, fx: { ...base.settings.fx, ...(settings.fx || {}) } },
-      assets: Array.isArray(d.assets) ? d.assets : [],
+      assets: Array.isArray(d.assets) ? d.assets.map(migrateCash) : [],
       goals: Array.isArray(d.goals) ? d.goals : [],
       snapshots: Array.isArray(d.snapshots) ? d.snapshots : [],
       aiNotes: Array.isArray(d.aiNotes) ? d.aiNotes : [],
@@ -163,7 +181,7 @@ const Store = (() => {
     const key = (a) => `${a.type}|${String(a.name || "").trim().toLocaleLowerCase("tr")}`;
     const now = new Date().toISOString();
     const added = [], updated = [], duplicates = [], unsupported = [];
-    for (const a of incoming) {
+    for (const a of incoming.map(migrateCash)) {
       if (!a || !a.name) continue;
       if (!a.type || !ASSET_TYPES[a.type]) { unsupported.push(`${a.name} (${a.type || "tür yok"})`); continue; }
       const i = data.assets.findIndex((x) => (a.id && x.id === a.id) || key(x) === key(a));
