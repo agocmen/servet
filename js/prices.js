@@ -97,7 +97,16 @@ const Prices = (() => {
     if (a.type === "fon") return fund(a.code || codeFromName(a.name, 3, 3));
     if (a.type === "hisse") return stock(a.code || codeFromName(a.name, 3, 6));
     if (a.type === "altin") return gold(a.goldType || "GRA");
+    if (isCash(a)) return cashRate(a.currency);
     return null;
+  }
+  /* Nakit / döviz: TL'de kur 1, USD/EUR'da TCMB döviz alış kuru (js/rates.js) */
+  const isCash = (a) => Store.ASSET_TYPES[a.type]?.mode === "para";
+  function cashRate(cur) {
+    if (cur === "TRY") return { price: 1, date: new Date().toISOString().slice(0, 10), source: "TL", code: "TRY" };
+    if (typeof Rates === "undefined" || !Rates.CURS.includes(cur)) return null;
+    const r = Rates.rate(cur);
+    return r > 0 ? { price: r, date: Rates.info?.tarih || null, source: "TCMB", code: cur } : null;
   }
   /* Otomatik fiyat beklenen varlık mı ve ilgili kaynak en az bir kez yüklendi mi? */
   const KIND_OF = { fon: "funds", hisse: "stocks", altin: "gold" };
