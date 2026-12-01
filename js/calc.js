@@ -225,14 +225,6 @@ const Calc = (() => {
 
     if (w("nakit") > 0.15 && settings.inflation > 5) flags.push({ level: "warn", text: `Getirisiz nakit payı %${pct0(w("nakit"))}; %${settings.inflation} enflasyonda reel olarak eriyor.` });
 
-    if (settings.monthlyExpense > 0) {
-      const liquid = (s.byType.nakit || 0) + (s.byType.mevduat || 0);
-      const m = liquid / settings.monthlyExpense;
-      if (m < 3) flags.push({ level: "crit", text: `Acil durum fonu ${m.toFixed(1)} aylık harcama; en az 3–6 ay önerilir.` });
-      else if (m < 6) flags.push({ level: "warn", text: `Acil durum fonu ${m.toFixed(1)} aylık harcama; 6 aya tamamlamayı düşünün.` });
-      else flags.push({ level: "ok", text: `Acil durum fonu ${m.toFixed(1)} aylık harcamayı karşılıyor.` });
-    }
-
     // Sigorta poliçeleri
     const policies = assets.filter(isPolicy);
     const noRate = [...new Set(policies.map((a) => a.currency || "USD").filter((c) => c !== "TRY" && !fxRate(c)))];
