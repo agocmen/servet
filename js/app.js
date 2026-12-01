@@ -123,7 +123,10 @@
       const lp = Calc.live(a);
       const priceTag = T[a.type]?.mode !== "adet" ? "" : lp ? ` · <span class="src-tag" title="Otomatik fiyat">${esc(lp.source)} ${Fmt.date(lp.date)}</span>`
         : Prices.expectsLive(a) ? ` · <span class="src-tag warn" title="Otomatik fiyat bulunamadı">elle (kod?)</span>` : a.manualPrice ? ` · <span class="src-tag">elle</span>` : "";
+      const cashMode = T[a.type]?.mode === "para";
       const qty = T[a.type]?.mode === "adet" ? `${Fmt.num(a.quantity)} × ${Fmt.tl2(Calc.unitPrice(a))}${priceTag}`
+        : cashMode ? (a.currency === "TRY" ? "Türk lirası" : `${fmtFx(a.quantity, a.currency === "XXX" ? "döviz" : a.currency)} × ${Fmt.tlOnly(Calc.unitPrice(a), 4)}`
+            + (lp ? ` · <span class="src-tag" title="Otomatik kur">${esc(lp.source)} ${Fmt.date(lp.date)}</span>` : ` · <span class="src-tag">elle kur</span>`))
         : besMode ? [a.institution, Store.BES_CONTRACTS[a.contract], `${a.funds.length} fon`].filter(Boolean).map(esc).join(" · ")
         : polMode ? [esc(a.insurer || ""), `${pol.paid}/${pol.n} prim · ${fmtFx(pol.P, pol.cur)}/ay`,
             `vade ${pol.maturityDate ? Fmt.date(pol.maturityDate) : "—"} → ${fmtFx(pol.maturityFx, pol.cur)} (yıllık ${Fmt.pct(pol.irr, 1)} ${pol.cur})`,
@@ -137,7 +140,8 @@
         <td class="num hide-sm">${noCost ? `<span class="muted small">katkı girilmedi</span>` : Fmt.tl(c)}</td>
         <td class="num ${noCost ? "" : Fmt.cls(pl)}">${noCost ? "—" : Fmt.tl(pl)}<div class="small">${!noCost && c > 0 ? Fmt.pct(pl / c) : ""}</div></td>
         <td class="num hide-sm muted small">${Fmt.date(a.updatedAt)}</td>
-        <td class="num"><div class="row-actions">${besMode || polMode ? `<button class="btn small" data-bes-ai="${a.id}" title="${polMode ? "Bu poliçe için AI değerlendirmesi" : "Bu BES hesabı için AI fon önerisi"}">✦ AI</button>` : ""}${T[a.type]?.mode === "adet" ? `<button class="btn small" data-trade="${a.id}" title="Alış veya satış ekle (adet ve ortalama maliyet otomatik hesaplanır)">± Al/Sat</button>` : ""}<button class="btn small" data-edit="${a.id}">Düzenle</button></div></td></tr>`;
+        <td class="num"><div class="row-actions">${besMode || polMode ? `<button class="btn small" data-bes-ai="${a.id}" title="${polMode ? "Bu poliçe için AI değerlendirmesi" : "Bu BES hesabı için AI fon önerisi"}">✦ AI</button>` : ""}${T[a.type]?.mode === "adet" ? `<button class="btn small" data-trade="${a.id}" title="Alış veya satış ekle (adet ve ortalama maliyet otomatik hesaplanır)">± Al/Sat</button>`
+          : cashMode ? `<button class="btn small" data-trade="${a.id}" title="Tutar ekle veya çıkar">± Ekle/Çıkar</button>` : ""}<button class="btn small" data-edit="${a.id}">Düzenle</button></div></td></tr>`;
       if (besMode) {
         const b = Calc.bes(a);
         html += a.funds.slice().sort((x, y) => Calc.fundValue(y) - Calc.fundValue(x)).map((f) => {
@@ -197,30 +201,36 @@
     const held = +a.quantity || 0, avg = +a.unitCost || 0, cur = Calc.unitPrice(a);
     const today = new Date().toISOString().slice(0, 10);
     const recent = (a.trades || []).slice(-5).reverse();
+    // Nakit/döviz: "adet" yerine para birimi tutarı, "fiyat" yerine kur; TL nakitte kur alanı yok (1)
+    const cash = T[a.type]?.mode === "para", tl = cash && a.currency === "TRY";
+    const cc = cash ? (a.currency === "XXX" ? "döviz" : a.currency) : "";
+    const L = cash ? { title: "Ekle / Çıkar", buy: "+ Ekle", sell: "− Çıkar", qty: `Tutar (${cc})`, price: "Kur (TL)", avg: "ortalama kur", cur: "güncel kur", done: ["Eklendi", "Çıkarıldı"] }
+      : { title: "Alış / Satış", buy: "+ Alış", sell: "− Satış", qty: "Adet", price: "Birim fiyat (TL)", avg: "ortalama maliyet", cur: "güncel fiyat", done: ["Alış kaydedildi", "Satış kaydedildi"] };
+    const fq = (v) => (tl ? Fmt.tlOnly(v) : cash ? fmtFx(v, cc) : `${Fmt.num(v)} adet`);
     openModal(`
-      <h2>${esc(a.name)} — Alış / Satış</h2>
+      <h2>${esc(a.name)} — ${L.title}</h2>
       <div class="full"><div class="seg" id="t-side" role="group" aria-label="İşlem türü">
-        <button type="button" data-side="buy">+ Alış</button><button type="button" data-side="sell">− Satış</button></div></div>
-      <p class="hint full">Şu an: <b>${Fmt.num(held)}</b> adet · ortalama maliyet <b>${Fmt.tlOnly(avg, 6)}</b> · güncel fiyat ${Fmt.tlOnly(cur, 6)}</p>
+        <button type="button" data-side="buy">${L.buy}</button><button type="button" data-side="sell">${L.sell}</button></div></div>
+      <p class="hint full">Şu an: <b>${fq(held)}</b>${tl ? "" : ` · ${L.avg} <b>${Fmt.tlOnly(avg, cash ? 4 : 6)}</b> · ${L.cur} ${Fmt.tlOnly(cur, cash ? 4 : 6)}`}</p>
       <input type="hidden" name="side" id="t-side-val" value="${side}">
-      <label>Adet<input name="qty" id="t-qty" type="number" step="any" min="0" required></label>
-      <label>Birim fiyat (TL)<input name="price" id="t-price" type="number" step="any" min="0" required value="${cur || ""}"></label>
+      <label${tl ? ` class="full"` : ""}>${L.qty}<input name="qty" id="t-qty" type="number" step="any" min="0" required></label>
+      <label${tl ? " hidden" : ""}>${L.price}<input name="price" id="t-price" type="number" step="any" min="0" required value="${tl ? 1 : cur || ""}"></label>
       <label class="full">İşlem tarihi<input name="date" type="date" required value="${today}" max="${today}"></label>
       <p class="hint full" id="t-preview"></p>
-      ${recent.length ? `<div class="full muted small"><b>Son işlemler:</b> ${recent.map((t) => `${Fmt.date(t.date)} ${t.side === "buy" ? "+" : "−"}${Fmt.num(t.qty)} × ${Fmt.tlOnly(t.price, 6)}`).join(" · ")}</div>` : ""}
+      ${recent.length ? `<div class="full muted small"><b>Son işlemler:</b> ${recent.map((t) => `${Fmt.date(t.date)} ${t.side === "buy" ? "+" : "−"}${fq(t.qty)}${tl ? "" : ` × ${Fmt.tlOnly(t.price, cash ? 4 : 6)}`}`).join(" · ")}</div>` : ""}
       <div class="actions">${cancelBtn}<button class="btn primary" value="save">Kaydet</button></div>
     `, (fd) => {
       const q = +fd.qty, p = +fd.price, sell = fd.side === "sell";
-      if (!(q > 0) || !(p >= 0)) { alert("Adet ve fiyatı girin"); return false; }
-      if (sell && q > held + 1e-9) { alert(`Elinizde ${Fmt.num(held)} adet var; daha fazlası satılamaz.`); return false; }
+      if (!(q > 0) || !(p >= 0)) { alert(cash ? "Tutarı girin" : "Adet ve fiyatı girin"); return false; }
+      if (sell && q > held + 1e-9) { alert(`Elinizde ${fq(held)} var; daha fazlası ${cash ? "çıkarılamaz" : "satılamaz"}.`); return false; }
       const qty = sell ? Math.max(0, held - q) : held + q;
       // Satış ortalama maliyeti değiştirmez; alışta ağırlıklı ortalama
       const unitCost = sell ? avg : (held * avg + q * p) / qty;
       const trades = [...(a.trades || []), { date: fd.date, side: sell ? "sell" : "buy", qty: q, price: p }];
       Store.upsert("assets", { id: a.id, quantity: qty, unitCost, trades });
       refresh();
-      toast(sell ? `Satış kaydedildi · gerçekleşen kâr/zarar ${Fmt.tl(q * (p - avg))}` : "Alış kaydedildi");
-      if (sell && qty === 0 && confirm(`“${a.name}” tamamen satıldı. Listeden kaldırılsın mı?`)) { Store.remove("assets", a.id); refresh(); }
+      toast(sell ? L.done[1] + (tl ? "" : ` · ${cash ? "kur" : "gerçekleşen"} kâr/zarar ${Fmt.tl(q * (p - avg))}`) : L.done[0]);
+      if (sell && qty === 0 && confirm(`“${a.name}” ${cash ? "bakiyesi sıfırlandı" : "tamamen satıldı"}. Listeden kaldırılsın mı?`)) { Store.remove("assets", a.id); refresh(); }
     });
     const setSide = (s) => {
       $("#t-side-val").value = s;
@@ -230,16 +240,18 @@
     };
     const preview = () => {
       const q = +$("#t-qty").value, p = +$("#t-price").value, sell = $("#t-side-val").value === "sell", out = $("#t-preview");
-      if (!(q > 0)) { out.textContent = sell ? `En fazla ${Fmt.num(held)} adet satabilirsiniz.` : "Aldığınız adedi ve alış fiyatını girin."; return; }
+      if (!(q > 0)) { out.textContent = sell ? `En fazla ${fq(held)} ${cash ? "çıkarabilirsiniz" : "satabilirsiniz"}.` : cash ? (tl ? "Eklenen tutarı girin." : "Eklenen tutarı ve alış kurunu girin.") : "Aldığınız adedi ve alış fiyatını girin."; return; }
       if (sell) {
-        if (q > held + 1e-9) { out.innerHTML = `<span class="neg">Elinizde ${Fmt.num(held)} adet var.</span>`; return; }
+        if (q > held + 1e-9) { out.innerHTML = `<span class="neg">Elinizde ${fq(held)} var.</span>`; return; }
         const pl = q * (p - avg);
-        out.innerHTML = `Sonra: <b>${Fmt.num(held - q)}</b> adet · ortalama maliyet değişmez (${Fmt.tlOnly(avg, 6)}) · satış tutarı ${Fmt.tl(q * p)} · gerçekleşen kâr/zarar <b class="${Fmt.cls(pl)}">${Fmt.tl(pl)}</b>`
-          + `<br><span class="muted">Satıştan gelen parayı nakit/mevduat varlığınıza eklemeyi unutmayın.</span>`;
+        out.innerHTML = tl ? `Sonra: <b>${fq(held - q)}</b>`
+          : `Sonra: <b>${fq(held - q)}</b> · ${L.avg} değişmez (${Fmt.tlOnly(avg, cash ? 4 : 6)}) · ${cash ? "TL karşılığı" : "satış tutarı"} ${Fmt.tl(q * p)} · ${cash ? "kur" : "gerçekleşen"} kâr/zarar <b class="${Fmt.cls(pl)}">${Fmt.tl(pl)}</b>`
+            + (cash ? "" : `<br><span class="muted">Satıştan gelen parayı nakit/mevduat varlığınıza eklemeyi unutmayın.</span>`);
       } else {
         const nq = held + q, na = (held * avg + q * p) / nq;
-        out.innerHTML = `Sonra: <b>${Fmt.num(nq)}</b> adet · yeni ortalama maliyet <b>${Fmt.tlOnly(na, 6)}</b> · alış tutarı ${Fmt.tl(q * p)}`
-          + (held > 0 && !(avg > 0) ? `<br><span class="neg">Mevcut ortalama maliyet girilmemiş; yeni ortalama hatalı olur. Önce “Düzenle”den girin.</span>` : "");
+        out.innerHTML = tl ? `Sonra: <b>${fq(nq)}</b>`
+          : `Sonra: <b>${fq(nq)}</b> · yeni ${L.avg} <b>${Fmt.tlOnly(na, cash ? 4 : 6)}</b> · ${cash ? "TL karşılığı" : "alış tutarı"} ${Fmt.tl(q * p)}`
+            + (held > 0 && !(avg > 0) ? `<br><span class="neg">Mevcut ${L.avg} girilmemiş; yeni ortalama hatalı olur. Önce “Düzenle”den girin.</span>` : "");
       }
     };
     $("#t-side", mform).addEventListener("click", (e) => { const b = e.target.closest("[data-side]"); if (b) setSide(b.dataset.side); });
@@ -266,6 +278,11 @@
       <label data-adet class="full">Güncel birim fiyat (TL)<input name="unitPrice" id="f-price" type="number" step="any" min="0" value="${a.unitPrice}"></label>
       <label class="check full" id="f-manual-wrap"><input type="checkbox" name="manualPrice" id="f-manual" ${a.manualPrice ? "checked" : ""}> Fiyatı elle gir (otomatik güncellemeyi kapat)</label>
       <p class="hint" id="f-live"></p>
+      <label data-para>Para birimi<select name="currency" id="f-cur"></select></label>
+      <label data-para><span>Tutar (<span id="f-cur-lbl">TL</span>)</span><input name="amount" id="f-amount" type="number" step="any" min="0" value="${a.currency ? a.quantity : ""}"></label>
+      <label data-para data-fx>Ortalama alış kuru (TL, isteğe bağlı)<input name="avgRate" type="number" step="any" min="0" value="${a.currency && a.currency !== "TRY" && +a.unitCost > 0 ? +(+a.unitCost).toFixed(4) : ""}" placeholder="Boşsa güncel kur"></label>
+      <label data-para data-xxx>Güncel kur (TL)<input name="rateManual" type="number" step="any" min="0" value="${a.currency === "XXX" ? a.unitPrice || "" : ""}"></label>
+      <p class="hint full" data-para id="f-cash-hint"></p>
       <label data-tutar>Yatırılan tutar / anapara (TL)<input name="costTotal" type="number" step="any" min="0" value="${edit ? Calc.cost(a) : ""}"></label>
       <label data-tutar>Güncel değer (TL)<input name="valueTotal" type="number" step="any" min="0" value="${edit ? Calc.value(a) : ""}"></label>
       <label class="full">Not (isteğe bağlı)<input name="note" value="${esc(a.note || "")}" placeholder="Örn: vade 3 ay, %45 faiz"></label>
@@ -282,6 +299,12 @@
         // Otomatik fiyat varsa son bilinen fiyat olarak kaydedilir (kaynak erişilemezse yedek)
         const lp = Prices.forAsset(item);
         if (lp) item.unitPrice = lp.price;
+      } else if (mode === "para") {
+        const cur = fd.currency, rate = cur === "TRY" ? 1 : cur === "XXX" ? +fd.rateManual || 0 : Rates.rate(cur) || +a.unitPrice || 0;
+        if (cur === "XXX" && !(rate > 0)) { alert("Güncel kuru girin"); return false; }
+        if (!item.name) item.name = `${T[fd.type].label} ${cur === "XXX" ? "" : cur}`.trim();
+        Object.assign(item, { currency: cur, quantity: +fd.amount || 0, unitPrice: rate, manualPrice: cur === "XXX",
+          unitCost: cur === "TRY" ? 1 : +fd.avgRate > 0 ? +fd.avgRate : a.currency === cur && +a.unitCost > 0 ? +a.unitCost : rate });
       } else {
         Object.assign(item, { quantity: 1, unitCost: +fd.costTotal || 0, unitPrice: +fd.valueTotal || 0 });
       }
@@ -303,7 +326,36 @@
       liveHint();
       $$("[data-adet]", mform).forEach((l) => { l.hidden = mode !== "adet"; $("input", l).required = mode === "adet" && $("input", l).name !== "unitCost"; });
       $$("[data-tutar]", mform).forEach((l) => { l.hidden = mode !== "tutar"; $("input", l).required = mode === "tutar" && $("input", l).name === "valueTotal"; });
+      // Nakit / döviz: para birimi + tutar; kur TCMB'den
+      const sel = $("#f-cur"), curs = ft === "nakit" ? ["TRY"] : ["USD", "EUR", "XXX"];
+      if (sel.dataset.for !== ft) {
+        const want = sel.value || a.currency || curs[0];
+        sel.innerHTML = curs.map((c) => `<option value="${c}">${CASH_LABEL[c]}</option>`).join("");
+        sel.value = curs.includes(want) ? want : curs[0];
+        sel.dataset.for = ft;
+      }
+      $$("[data-para]", mform).forEach((l) => (l.hidden = mode !== "para"));
+      sel.closest("label").hidden = mode !== "para" || ft === "nakit"; // Nakit yalnızca TL: seçim yok
+      $("#f-amount").required = mode === "para";
+      $("input[name=name]", mform).required = mode !== "para";
+      cashHint();
     };
+    const CASH_LABEL = { TRY: "Türk lirası (TL)", USD: "ABD doları (USD)", EUR: "Euro (EUR)", XXX: "Diğer (kuru elle gir)" };
+    function cashHint() {
+      if (T[$("#f-type").value].mode !== "para") return;
+      const cur = $("#f-cur").value, amt = +$("#f-amount").value || 0;
+      $("#f-cur-lbl").textContent = cur === "TRY" ? "TL" : cur === "XXX" ? "döviz" : cur;
+      $$("[data-fx]", mform).forEach((l) => (l.hidden = cur === "TRY"));
+      $$("[data-xxx]", mform).forEach((l) => { l.hidden = cur !== "XXX"; $("input", l).required = cur === "XXX"; });
+      const r = cur === "TRY" ? 1 : cur === "XXX" ? +$("input[name=rateManual]", mform).value || 0 : Rates.rate(cur);
+      $("#f-cash-hint").innerHTML = cur === "TRY" ? (amt ? `Değer: <b>${Fmt.tlOnly(amt)}</b>` : "")
+        : cur === "XXX" ? "Kuru siz giriyorsunuz; otomatik güncellenmez."
+        : r > 0 ? `TCMB ${cur} alış kuru <b>${Fmt.tlOnly(r, 4)}</b>${Rates.info?.tarih ? ` (${Fmt.date(Rates.info.tarih)})` : ""}${amt ? ` · TL karşılığı <b>${Fmt.tlOnly(amt * r)}</b>` : ""}. Kur her gün kendiliğinden güncellenir.`
+        : `<span class="neg">TCMB kuru henüz alınamadı</span>; internet bağlantısı gelince güncellenir.`;
+    }
+    $("#f-cur").addEventListener("change", cashHint);
+    $("#f-amount").addEventListener("input", cashHint);
+    $("input[name=rateManual]", mform).addEventListener("input", cashHint);
     function liveHint() {
       const ft = $("#f-type").value, hint = $("#f-live");
       if (!["fon", "hisse", "altin"].includes(ft)) { hint.textContent = ""; $("#f-price").readOnly = false; return; }
