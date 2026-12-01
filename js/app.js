@@ -137,7 +137,7 @@
         <td class="num hide-sm">${noCost ? `<span class="muted small">katkı girilmedi</span>` : Fmt.tl(c)}</td>
         <td class="num ${noCost ? "" : Fmt.cls(pl)}">${noCost ? "—" : Fmt.tl(pl)}<div class="small">${!noCost && c > 0 ? Fmt.pct(pl / c) : ""}</div></td>
         <td class="num hide-sm muted small">${Fmt.date(a.updatedAt)}</td>
-        <td class="num"><div class="row-actions">${besMode || polMode ? `<button class="btn small" data-bes-ai="${a.id}" title="${polMode ? "Bu poliçe için AI değerlendirmesi" : "Bu BES hesabı için AI fon önerisi"}">✦ AI</button>` : ""}<button class="btn small" data-edit="${a.id}">Düzenle</button></div></td></tr>`;
+        <td class="num"><div class="row-actions">${besMode || polMode ? `<button class="btn small" data-bes-ai="${a.id}" title="${polMode ? "Bu poliçe için AI değerlendirmesi" : "Bu BES hesabı için AI fon önerisi"}">✦ AI</button>` : ""}${T[a.type]?.mode === "adet" ? `<button class="btn small" data-trade="${a.id}" title="Alış veya satış ekle (adet ve ortalama maliyet otomatik hesaplanır)">± Al/Sat</button>` : ""}<button class="btn small" data-edit="${a.id}">Düzenle</button></div></td></tr>`;
       if (besMode) {
         const b = Calc.bes(a);
         html += a.funds.slice().sort((x, y) => Calc.fundValue(y) - Calc.fundValue(x)).map((f) => {
@@ -162,6 +162,8 @@
       const a = D().assets.find((x) => x.id === b.dataset.edit);
       return a.type === "bes" ? besModal(a) : a.type === "sigorta" ? policyModal(a) : assetModal(a);
     }
+    const tr = e.target.closest("[data-trade]");
+    if (tr) return tradeModal(D().assets.find((x) => x.id === tr.dataset.trade));
     const ai = e.target.closest("[data-bes-ai]");
     if (ai) {
       const a = D().assets.find((x) => x.id === ai.dataset.besAi);
@@ -189,6 +191,62 @@
     const first = $("input, select", mform); first && first.focus();
   }
   const cancelBtn = `<button class="btn" value="cancel" formnovalidate>Vazgeç</button>`;
+
+  /* Alış / satış: adet ve ağırlıklı ortalama maliyeti hesaplar, işlemi a.trades'e kaydeder */
+  function tradeModal(a, side = "buy") {
+    const held = +a.quantity || 0, avg = +a.unitCost || 0, cur = Calc.unitPrice(a);
+    const today = new Date().toISOString().slice(0, 10);
+    const recent = (a.trades || []).slice(-5).reverse();
+    openModal(`
+      <h2>${esc(a.name)} — Alış / Satış</h2>
+      <div class="full"><div class="seg" id="t-side" role="group" aria-label="İşlem türü">
+        <button type="button" data-side="buy">+ Alış</button><button type="button" data-side="sell">− Satış</button></div></div>
+      <p class="hint full">Şu an: <b>${Fmt.num(held)}</b> adet · ortalama maliyet <b>${Fmt.tlOnly(avg, 6)}</b> · güncel fiyat ${Fmt.tlOnly(cur, 6)}</p>
+      <input type="hidden" name="side" id="t-side-val" value="${side}">
+      <label>Adet<input name="qty" id="t-qty" type="number" step="any" min="0" required></label>
+      <label>Birim fiyat (TL)<input name="price" id="t-price" type="number" step="any" min="0" required value="${cur || ""}"></label>
+      <label class="full">İşlem tarihi<input name="date" type="date" required value="${today}" max="${today}"></label>
+      <p class="hint full" id="t-preview"></p>
+      ${recent.length ? `<div class="full muted small"><b>Son işlemler:</b> ${recent.map((t) => `${Fmt.date(t.date)} ${t.side === "buy" ? "+" : "−"}${Fmt.num(t.qty)} × ${Fmt.tlOnly(t.price, 6)}`).join(" · ")}</div>` : ""}
+      <div class="actions">${cancelBtn}<button class="btn primary" value="save">Kaydet</button></div>
+    `, (fd) => {
+      const q = +fd.qty, p = +fd.price, sell = fd.side === "sell";
+      if (!(q > 0) || !(p >= 0)) { alert("Adet ve fiyatı girin"); return false; }
+      if (sell && q > held + 1e-9) { alert(`Elinizde ${Fmt.num(held)} adet var; daha fazlası satılamaz.`); return false; }
+      const qty = sell ? Math.max(0, held - q) : held + q;
+      // Satış ortalama maliyeti değiştirmez; alışta ağırlıklı ortalama
+      const unitCost = sell ? avg : (held * avg + q * p) / qty;
+      const trades = [...(a.trades || []), { date: fd.date, side: sell ? "sell" : "buy", qty: q, price: p }];
+      Store.upsert("assets", { id: a.id, quantity: qty, unitCost, trades });
+      refresh();
+      toast(sell ? `Satış kaydedildi · gerçekleşen kâr/zarar ${Fmt.tl(q * (p - avg))}` : "Alış kaydedildi");
+      if (sell && qty === 0 && confirm(`“${a.name}” tamamen satıldı. Listeden kaldırılsın mı?`)) { Store.remove("assets", a.id); refresh(); }
+    });
+    const setSide = (s) => {
+      $("#t-side-val").value = s;
+      $$("#t-side button", mform).forEach((b) => { const on = b.dataset.side === s; b.classList.toggle("active", on); b.setAttribute("aria-pressed", on); });
+      $("#t-qty").max = s === "sell" ? held : "";
+      preview();
+    };
+    const preview = () => {
+      const q = +$("#t-qty").value, p = +$("#t-price").value, sell = $("#t-side-val").value === "sell", out = $("#t-preview");
+      if (!(q > 0)) { out.textContent = sell ? `En fazla ${Fmt.num(held)} adet satabilirsiniz.` : "Aldığınız adedi ve alış fiyatını girin."; return; }
+      if (sell) {
+        if (q > held + 1e-9) { out.innerHTML = `<span class="neg">Elinizde ${Fmt.num(held)} adet var.</span>`; return; }
+        const pl = q * (p - avg);
+        out.innerHTML = `Sonra: <b>${Fmt.num(held - q)}</b> adet · ortalama maliyet değişmez (${Fmt.tlOnly(avg, 6)}) · satış tutarı ${Fmt.tl(q * p)} · gerçekleşen kâr/zarar <b class="${Fmt.cls(pl)}">${Fmt.tl(pl)}</b>`
+          + `<br><span class="muted">Satıştan gelen parayı nakit/mevduat varlığınıza eklemeyi unutmayın.</span>`;
+      } else {
+        const nq = held + q, na = (held * avg + q * p) / nq;
+        out.innerHTML = `Sonra: <b>${Fmt.num(nq)}</b> adet · yeni ortalama maliyet <b>${Fmt.tlOnly(na, 6)}</b> · alış tutarı ${Fmt.tl(q * p)}`
+          + (held > 0 && !(avg > 0) ? `<br><span class="neg">Mevcut ortalama maliyet girilmemiş; yeni ortalama hatalı olur. Önce “Düzenle”den girin.</span>` : "");
+      }
+    };
+    $("#t-side", mform).addEventListener("click", (e) => { const b = e.target.closest("[data-side]"); if (b) setSide(b.dataset.side); });
+    mform.oninput = preview;
+    setSide(side);
+    $("#t-qty").focus();
+  }
 
   function assetModal(a) {
     const edit = !!a;
