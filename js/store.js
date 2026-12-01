@@ -41,7 +41,7 @@ const Store = (() => {
   const defaults = () => ({
     version: SCHEMA_VERSION,
     settings: {
-      inflation: 30, riskProfile: "dengeli", monthlyExpense: 0, monthlySaving: 0,
+      inflation: 30, riskProfile: "dengeli", monthlySaving: 0,
       age: null, horizon: 10, model: "claude-opus-5-5", anonymize: false,
       fx: { USD: 0, EUR: 0 }, // güncel kurlar (TL), elle girilir — döviz bazlı poliçeler kullanır
     },
@@ -59,10 +59,12 @@ const Store = (() => {
 
   function migrate(d) {
     const base = defaults();
+    // Harcama takibi kapsam dışı (2026-12): eski kayıtlardaki aylık harcama alanı atılır.
+    const { monthlyExpense: _drop, ...settings } = d.settings || {};
     return {
       ...base, ...d,
       version: SCHEMA_VERSION,
-      settings: { ...base.settings, ...(d.settings || {}), fx: { ...base.settings.fx, ...((d.settings || {}).fx || {}) } },
+      settings: { ...base.settings, ...settings, fx: { ...base.settings.fx, ...(settings.fx || {}) } },
       assets: Array.isArray(d.assets) ? d.assets : [],
       goals: Array.isArray(d.goals) ? d.goals : [],
       snapshots: Array.isArray(d.snapshots) ? d.snapshots : [],
