@@ -2,7 +2,9 @@
    - Veriler kullanıcının kendi Drive'ında tek bir JSON dosyasında tutulur (drive.file kapsamı:
      uygulama yalnızca kendi oluşturduğu dosyayı görebilir, Drive'ınızın geri kalanına erişemez).
    - Tarayıcıdaki yerel kopya önbellek görevi görür; çevrimdışıyken de çalışır, bağlantı gelince eşitlenir.
-   - Çakışma kontrolü Drive dosya sürümü (version) ile yapılır. Günlük anlık görüntüler otomatik birleştirilir. */
+   - Çakışma kontrolü Drive dosya sürümü (version) ile yapılır. Günlük anlık görüntüler otomatik birleştirilir.
+   - Şifreleme açıksa (Vault) Drive'a yalnızca AES-GCM zarfı yazılır; anahtar yoksa durum "locked" olur ve
+     hiçbir şey yüklenmez (şifreli dosyanın üzerine şifresiz veri yazılmasın diye). */
 const Drive = (() => {
   const SCOPE = "https://www.googleapis.com/auth/drive.file";
   const FILE_NAME = "servet-yoneticim-veri.json";
@@ -89,6 +91,30 @@ const Drive = (() => {
   const meta = async (id, i) => (await api(`${API}/${id}?fields=id,version,modifiedTime,trashed`, {}, i)).json();
   const download = async (id, i) => (await api(`${API}/${id}?alt=media`, {}, i)).json();
 
+  /* ---------- Şifreleme katmanı (Vault) ---------- */
+  let lastEnvelope = null;   // kilit açmak için Drive'daki son şifreli zarf (tuz + örnek şifreli metin)
+  const payload = async () => (Vault.enabled ? Vault.encrypt(Store.exportObject()) : Store.exportObject());
+
+  /* Uzak dosyayı indir ve gerekiyorsa çöz. {data, forcePush} döner; kilitliyse locked hatası atar. */
+  async function pull(id, interactive) {
+    const raw = await download(id, interactive);
+    if (Vault.isEnvelope(raw)) {
+      lastEnvelope = raw;
+      return { data: Store.migrate(await Vault.decrypt(raw)), forcePush: false };
+    }
+    lastEnvelope = null;
+    if (Vault.enabled && hasContent(raw)) {
+      // Bu cihazda şifreleme açık ama Drive'daki dosya şifresiz: başka cihazda kapatılmış olabilir.
+      const accept = confirm(
+        "Google Drive'daki veri dosyası artık ŞİFRESİZ (şifreleme başka bir cihazda kapatılmış olabilir).\n\n" +
+        "TAMAM → Bu cihazda da şifrelemeyi kapat\n" +
+        "İPTAL → Şifrelemeyi koru; dosya yeniden şifrelenerek Drive'a yazılır");
+      if (accept) { await Vault.disable(); return { data: Store.migrate(raw), forcePush: false }; }
+      return { data: Store.migrate(raw), forcePush: true };
+    }
+    return { data: Store.migrate(raw), forcePush: Vault.enabled };
+  }
+
   async function create(data, interactive) {
     const boundary = "pawm" + Math.random().toString(36).slice(2);
     const body = `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
@@ -143,17 +169,18 @@ const Drive = (() => {
 
         if (!file) {
           // Drive'da dosya yok → yerel veriyi yükle
-          const created = await create(Store.exportObject(), interactive);
+          const created = await create(await payload(), interactive);
           Object.assign(state, { fileId: created.id, version: created.version, dirty: false });
         } else if (String(file.version) === String(state.version) && file.id === state.fileId) {
           // Uzakta değişiklik yok
           if (state.dirty) {
-            const up = await update(file.id, Store.exportObject(), interactive);
+            const up = await update(file.id, await payload(), interactive);
             Object.assign(state, { version: up.version, dirty: false });
           }
         } else {
           // Uzak dosya başka cihazda değişti (veya bu cihaz ilk kez bağlanıyor)
-          const remote = Store.migrate(await download(file.id, interactive));
+          const pulled = await pull(file.id, interactive);
+          const remote = pulled.data;
           // Yalnızca günlük anlık görüntü değiştiyse bu "yerel değişiklik" sayılmaz.
           const localChanged = state.syncedHash ? hash(content(local)) !== state.syncedHash : hasContent(local);
           let result;
@@ -167,8 +194,8 @@ const Drive = (() => {
           }
           Store.setData(result.data);
           state.fileId = file.id; state.version = file.version;
-          if (result.push) {
-            const up = await update(file.id, Store.exportObject(), interactive);
+          if (result.push || pulled.forcePush) {
+            const up = await update(file.id, await payload(), interactive);
             state.version = up.version;
           }
           state.dirty = false;
@@ -181,6 +208,9 @@ const Drive = (() => {
       } catch (e) {
         saveState();
         if (e.auth) setStatus("auth", "Google oturumu gerekli");
+        else if (e.locked) setStatus("locked", e.saltChanged || e.badKey
+          ? "Parola başka bir cihazda değiştirilmiş — yeni parolayı girin"
+          : "Drive verisi şifreli — bu cihazda parola gerekli");
         else if (!navigator.onLine) setStatus("offline", "Çevrimdışı — değişiklikler bağlantı gelince yüklenecek");
         else { console.error(e); setStatus("error", e.message); }
       } finally { syncing = null; }
@@ -209,6 +239,39 @@ const Drive = (() => {
     await sync({ interactive: true });
   }
 
+  /* Şifreli Drive dosyasının kilidini bu cihazda aç (parola doğrulanır, anahtar cihazda saklanır). */
+  async function unlock(password) {
+    await getToken(true);
+    let env = lastEnvelope;
+    if (!env) {
+      const file = state.fileId ? await meta(state.fileId, true).catch(() => null) : null;
+      const f = file && !file.trashed ? file : await findFile(true);
+      const raw = f ? await download(f.id, true) : null;
+      env = Vault.isEnvelope(raw) ? raw : null;
+    }
+    if (!env) throw new Error("Drive'daki dosya şifreli değil — kilit açmaya gerek yok.");
+    await Vault.unlock(password, env);
+    await sync({ interactive: true });
+  }
+
+  /* Yerel veriyi hemen (gerekirse şifreleyerek) yükle — önce uzak değişiklikler çekilir. */
+  async function pushNow() {
+    if (!state.enabled) return;
+    state.dirty = true; saveState();
+    await sync({ interactive: true });
+  }
+
+  /* Drive'daki dosyanın üzerine bu cihazdaki veriyi yaz (parola unutulduğunda). */
+  async function overwrite() {
+    if (!state.enabled) return;
+    await getToken(true);
+    const file = await findFile(true);
+    const body = await payload();
+    const up = file ? await update(file.id, body, true) : await create(body, true);
+    Object.assign(state, { fileId: up.id || file.id, version: up.version, dirty: false, lastSync: new Date().toISOString(), syncedHash: hash(content(Store.data)) });
+    lastEnvelope = null; saveState(); setStatus("ok");
+  }
+
   function disconnect() {
     const t = cachedToken();
     if (t && window.google?.accounts?.oauth2) google.accounts.oauth2.revoke(t, () => {});
@@ -227,7 +290,7 @@ const Drive = (() => {
   }
 
   return {
-    init, connect, disconnect, sync, supported, clientId, setClientId,
+    init, connect, disconnect, sync, supported, clientId, setClientId, unlock, pushNow, overwrite,
     onStatus: (fn) => listeners.push(fn),
     get status() { return status; }, get state() { return state; }, FILE_NAME,
   };
