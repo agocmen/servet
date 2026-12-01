@@ -97,6 +97,7 @@ const Calc = (() => {
         }
       } else if (isPolicy(a)) out.push({ value: value(a), risk: 1, hedge: (a.currency || "USD") !== "TRY" });
       else if (a.type === "fon" && F[a.category]) out.push({ value: value(a), risk: F[a.category].risk, hedge: F[a.category].hedge });
+      else if (T[a.type]?.mode === "para") out.push({ value: value(a), risk: T[a.type].risk, hedge: !!a.currency && a.currency !== "TRY" });
       else out.push({ value: value(a), risk: T[a.type]?.risk ?? 2, hedge: !!T[a.type]?.hedge });
     }
     return out;
@@ -223,12 +224,14 @@ const Calc = (() => {
       }
     }
 
-    if (w("nakit") > 0.15 && settings.inflation > 5) flags.push({ level: "warn", text: `Getirisiz nakit payı %${pct0(w("nakit"))}; %${settings.inflation} enflasyonda reel olarak eriyor.` });
+    const tlCash = assets.filter((a) => a.type === "nakit" && (a.currency || "TRY") === "TRY").reduce((t, a) => t + value(a), 0) / s.total;
+    if (tlCash > 0.15 && settings.inflation > 5) flags.push({ level: "warn", text: `Getirisiz TL nakit payı %${pct0(tlCash)}; %${settings.inflation} enflasyonda reel olarak eriyor.` });
 
     // Sigorta poliçeleri
     const policies = assets.filter(isPolicy);
-    const noRate = [...new Set(policies.map((a) => a.currency || "USD").filter((c) => c !== "TRY" && !fxRate(c)))];
-    if (noRate.length) flags.push({ level: "crit", text: `${noRate.join(", ")}/TL kuru TCMB'den alınamadı; döviz bazlı poliçeler 0 görünüyor. İnternet bağlantısını kontrol edip sayfayı yenileyin.` });
+    const fxCash = assets.filter((a) => T()[a.type]?.mode === "para" && ["USD", "EUR"].includes(a.currency));
+    const noRate = [...new Set([...policies.map((a) => a.currency || "USD"), ...fxCash.map((a) => a.currency)]).values()].filter((c) => c !== "TRY" && !fxRate(c));
+    if (noRate.length) flags.push({ level: "crit", text: `${noRate.join(", ")}/TL kuru TCMB'den alınamadı; döviz bazlı poliçeler ve döviz nakitler son bilinen kurla (yoksa 0) görünüyor. İnternet bağlantısını kontrol edip sayfayı yenileyin.` });
     for (const a of policies) {
       const p = policy(a);
       if (p.basis === "paid" && p.surrender == null) flags.push({ level: "warn", text: `“${a.name}” değeri ödenen primlere göre hesaplanıyor; erken çıkış kesinti tablosunu veya iştira değerini girin.` });
@@ -239,7 +242,7 @@ const Calc = (() => {
     const daysOld = (d) => (d ? (Date.now() - new Date(d).getTime()) / 864e5 : Infinity);
     const noSource = [], oldAuto = [], oldManual = [];
     for (const a of assets) {
-      if (isPolicy(a)) continue;
+      if (isPolicy(a) || T()[a.type]?.mode === "para") continue; // nakit/döviz: kur TCMB'den (ayrı uyarı)
       if (isBes(a)) {
         const missing = a.funds.filter((f) => !fundLive(f));
         if (hasPrices() && Prices.loaded("funds") && missing.length) noSource.push(`${a.name} (${missing.map((f) => f.code || "kodsuz").join(", ")})`);
