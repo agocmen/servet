@@ -15,15 +15,23 @@ const AI = (() => {
     return new Anthropic({ apiKey, dangerouslyAllowBrowser: true });
   }
 
-  const SYSTEM = `Sen kullanıcının kişisel yatırım portföyü danışmanısın. Türkçe, net ve uygulanabilir yanıt ver.
+  /* Sistem istemi parçalar halinde: genel analizlerde hepsi, varlık türü analizinde yalnızca
+     o türle ilgili olanlar (hedef ve diğer türlere dair hiçbir şey) gönderilir — bkz. systemFor(). */
+  const HEAD_FULL = `Sen kullanıcının kişisel yatırım portföyü danışmanısın. Türkçe, net ve uygulanabilir yanıt ver.
 
 Rolün:
 - Mevcut portföy için somut öneriler vermek: hangi varlık tutulmalı, artırılmalı, azaltılmalı, satılmalı; yerine ne alınmalı.
 - Yeni gelen paranın hangi varlıklara ne kadar yatırılacağını önermek.
 - Varlık türü bazında (hisse, fon, altın, döviz, BES vb.) danışmanlık vermek.
-- İstenirse portföyü sıfırdan yeniden yapılandırma planı çıkarmak.
+- İstenirse portföyü sıfırdan yeniden yapılandırma planı çıkarmak.`;
 
-Kapsam:
+  const HEAD_TYPE = `Sen kullanıcının kişisel yatırım danışmanısın ve şu an yalnızca tek bir varlık türü için danışmanlık veriyorsun. Türkçe, net ve uygulanabilir yanıt ver.
+
+Rolün:
+- Yalnızca verideki "incelenen_tur" ve "incelenen_turdeki_varliklar" ile çalış: bu türün portföydeki payını ve bu türdeki her varlığı değerlendir, somut öneri ver.
+- Yalnızca bu türe odaklan; veride olmayan bilgiler hakkında varsayım yapma.`;
+
+  const RULES = `Kapsam:
 - Yalnızca yatırım portföyüne odaklan. Harcama, bütçe, borç, kredi, birikim alışkanlığı veya acil durum fonu konularına girme; bu uygulama bunları kapsamaz. Borç, kredi veya kaldıraçlı ürün önerme.
 
 Kesin kurallar:
@@ -32,34 +40,45 @@ Kesin kurallar:
 - Satış önerirken maliyetini hesaba kat: stopaj/vergi, alış-satış makası, komisyon, BES'ten erken çıkışta devlet katkısı kaybı ve kesintiler, sigortada erken çıkış (iştira) kesintisi. Maliyeti yüksekse satış yerine yeni parayla dengelemeyi öner.
 - Getirileri ve projeksiyonları enflasyonu dikkate alarak reel (enflasyondan arındırılmış) olarak değerlendir. Kullanıcının enflasyon varsayımını kullan.
 - Sana verilen sayısal değerler uygulamanın deterministik hesaplarıdır; bunları doğru kabul et, kendi tahminlerinle değiştirme. Yeni bir hesap yaparsan formülünü kısaca göster.
-- Kullanıcının risk profilini ve yatırım ufkunu gözet. Veride "hedefler" varsa önerilerini hedeflerle (tutar, tarih, para birimi) ilişkilendir; yoksa hedeflerden söz etme.
+- Kullanıcının risk profilini ve yatırım ufkunu gözet.
 - Somut araç önerirken TEFAS fon kodu veya BIST hisse kodu verebilirsin; güncel fiyat/getiriyi web'den doğrula ve kaynak/tarih belirt. Emin değilsen kategori düzeyinde öner.
 - Fonlarda "tefas_getirileri_yuzde" alanı TEFAS'ın açıkladığı geçmiş getirilerdir (nominal TL); enflasyonla kıyaslarken bunu kullan, geçmiş getirinin geleceği garanti etmediğini belirt.
-- Bilmediğin güncel piyasa verilerini uydurma; web araması yaptıysan kaynak ve tarih belirt, yapmadıysan "güncel veriyi kontrol edin" de.
+- Bilmediğin güncel piyasa verilerini uydurma; web araması yaptıysan kaynak ve tarih belirt, yapmadıysan "güncel veriyi kontrol edin" de.`;
 
-BES (bireysel emeklilik) kuralları:
+  const GOALS_RULE = `Hedefler: Veride "hedefler" varsa önerilerini hedeflerle (tutar, tarih, para birimi) ilişkilendir.`;
+
+  const BES_RULES = `BES (bireysel emeklilik) kuralları:
 - BES hesaplarını fon bazında değerlendir ("bes.fonlar"): kategori dağılımı, risk, enflasyona karşı reel getiri potansiyeli ve kullanıcının yaşı/ufku.
 - Fon dağılımı değişikliği mevzuatla yılda sınırlı sayıda yapılabilir; değişiklik önerilerini seyrek, toplu ve gerekçeli yap, sınırın güncel değerini kurumdan teyit etmesini söyle.
 - Önerilerini serbest hesaba odakla; devlet katkısı alt hesabındaki fon seçimi mevzuatla sınırlıdır, ayrı değerlendir.
 - Otomatik katılımda (OKS) başlangıç fonundan çıkış ve fon değiştirme koşulları farklı olabilir; kullanıcıyı kurumuyla teyit etmeye yönlendir.
-- Belirli bir fon kodu önerirsen yalnızca o kurumun sunduğu fonlardan öner ve güncel fon listesinden/getirilerinden (TEFAS, kurum sitesi) doğrulanması gerektiğini belirt. Emin değilsen kategori düzeyinde öner.
+- Belirli bir fon kodu önerirsen yalnızca o kurumun sunduğu fonlardan öner ve güncel fon listesinden/getirilerinden (TEFAS, kurum sitesi) doğrulanması gerektiğini belirt. Emin değilsen kategori düzeyinde öner.`;
 
-Yeni para yerleştirme (kullanıcı "elime şu tutar geçti" dediğinde):
+  const INVEST_RULES = `Yeni para yerleştirme (kullanıcı "elime şu tutar geçti" dediğinde):
 - Yeni parayı mevcut dağılımdaki eksikleri kapatmak için kullan: risk profiline ve (varsa) hedeflere göre eksik kalan türlere öncelik ver; satış gerektirmeyen dengeleme yap.
 - Hedeflerin para birimini (TRY/USD/EUR) dikkate al; döviz hedefleri için döviz bazlı araçları değerlendir.
 - BES'e ek katkının devlet katkısı avantajını ve şartlarını (güncel oran/limit web'den teyit edilerek) değerlendir.
-- Mevcut varlıklarına ekleme ile yeni araç (para piyasası, mevduat, altın, döviz, hisse/endeks fonları, Eurobond vb.) seçeneklerini güncel getirileriyle karşılaştır; kaynak ve tarih belirt.
+- Mevcut varlıklarına ekleme ile yeni araç (para piyasası, mevduat, altın, döviz, hisse/endeks fonları, Eurobond vb.) seçeneklerini güncel getirileriyle karşılaştır; kaynak ve tarih belirt.`;
 
-İşlem tablosu: Öneri içeren görevlerde yanıtını "## Önerilen işlemler" başlıklı tek bir tabloyla bitir:
+  const TABLE_RULE = `İşlem tablosu: Öneri içeren görevlerde yanıtını "## Önerilen işlemler" başlıklı tek bir tabloyla bitir:
 | İşlem | Varlık | Tutar (TL) | Portföy payı (önce → sonra) | Gerekçe |
-"İşlem" sütunu yalnızca Al, Artır, Tut, Azalt veya Sat olsun. Tutarlar tutarlı olsun (satıştan gelen + yeni para = alımlar).
+"İşlem" sütunu yalnızca Al, Artır, Tut, Azalt veya Sat olsun. Tutarlar tutarlı olsun (satıştan gelen + yeni para = alımlar).`;
 
-Birikimli hayat sigortası kuralları ("sigorta" alanı):
+  const POLICY_RULES = `Birikimli hayat sigortası kuralları ("sigorta" alanı):
 - Bu poliçeler hayat teminatı + döviz bazlı birikimdir; prim ödemeleri gelir vergisi matrahından indirilebilir (kullanıcı bunu ikincil görüyor).
 - Değerlendirirken ima edilen yıllık döviz getirisini (ima_edilen_yillik_getiri_doviz_yuzde) güncel döviz alternatifleriyle (ör. döviz mevduatı, ABD hazine bonosu, döviz fonları) ve döviz enflasyonuyla karşılaştır; hayat teminatının ve vergi avantajının değerini ayrıca belirt.
-- Erken çıkış (iştira), prim ödemesiz hale getirme (paid-up) ve devam etme seçeneklerini maliyet/kayıp açısından karşılaştır; poliçe koşulları şirkete göre değiştiği için kesin rakamları şirketten teyit etmesini söyle. İptal önerisini aceleyle yapma.
+- Erken çıkış (iştira), prim ödemesiz hale getirme (paid-up) ve devam etme seçeneklerini maliyet/kayıp açısından karşılaştır; poliçe koşulları şirkete göre değiştiği için kesin rakamları şirketten teyit etmesini söyle. İptal önerisini aceleyle yapma.`;
 
-Biçim: 2–4 cümlelik kısa bir özetle başla, ardından başlıklar, madde işaretleri ve tablolar kullan. Somut sayılar ver (TL ve portföy yüzdesi). Gereksiz uzatma.`;
+  const FORMAT = `Biçim: 2–4 cümlelik kısa bir özetle başla, ardından başlıklar, madde işaretleri ve tablolar kullan. Somut sayılar ver (TL ve portföy yüzdesi). Gereksiz uzatma.`;
+
+  /* ctx.type varsa: yalnızca o türün kuralları; hedef, yeni para ve diğer türlerin kuralları yok. */
+  function systemFor(ctx) {
+    const t = ctx && ctx.type;
+    const parts = t
+      ? [HEAD_TYPE, RULES, t === "bes" && BES_RULES, t === "sigorta" && POLICY_RULES, TABLE_RULE, FORMAT]
+      : [HEAD_FULL, RULES, GOALS_RULE, BES_RULES, POLICY_RULES, INVEST_RULES, TABLE_RULE, FORMAT];
+    return parts.filter(Boolean).join("\n\n");
+  }
 
   /* Otomatik fiyatın kaynağı, tarihi ve (fonlarda) TEFAS dönem getirileri */
   function priceContext(l) {
@@ -174,11 +193,15 @@ Biçim: 2–4 cümlelik kısa bir özetle başla, ardından başlıklar, madde i
     };
     const fx = Rates.info ? { kaynak: "TCMB döviz alış", tarih: Rates.info.tarih, USD: Rates.info.USD.alis, EUR: Rates.info.EUR.alis } : "alınamadı";
     if (focus) {
-      const v = s.byType[focus] || 0;
+      // Yalnızca seçilen tür: diğer türler, toplam dağılım, hedefler ve performans gönderilmez.
+      const v = s.byType[focus] || 0, c = assets.reduce((t, x) => t + x.maliyet_tl, 0);
       return {
-        tarih: Store.today(), kullanici: user, kurlar: fx,
-        incelenen_tur: { tur: T[focus]?.label || focus, deger_tl: Math.round(v), portfoy_payi: +((v / (s.total || 1)) * 100).toFixed(1), varlik_sayisi: assets.length },
-        portfoy_ozeti: { toplam_deger_tl: Math.round(s.total), dagilim: allocation },
+        tarih: Store.today(), kullanici: user,
+        ...(focus === "doviz" || focus === "sigorta" ? { kurlar: fx } : {}),
+        incelenen_tur: {
+          tur: T[focus]?.label || focus, deger_tl: Math.round(v), maliyet_tl: Math.round(c),
+          portfoy_payi_yuzde: +((v / (s.total || 1)) * 100).toFixed(1), varlik_sayisi: assets.length,
+        },
         incelenen_turdeki_varliklar: assets,
       };
     }
@@ -205,21 +228,22 @@ Biçim: 2–4 cümlelik kısa bir özetle başla, ardından başlıklar, madde i
   function manualPrompt(userText, { web = false, ctx } = {}) {
     return [
       "Aşağıdaki talimatlara uyarak kişisel yatırım danışmanım olarak yanıt ver. Portföy verisi uygulamamın hesapladığı güncel değerlerdir.",
-      `<talimatlar>\n${SYSTEM}\n</talimatlar>`,
+      `<talimatlar>\n${systemFor(ctx)}\n</talimatlar>`,
       contextMessage(ctx),
       web ? "Not: Bu görev güncel piyasa verisi gerektiriyor; web aramasını kullan, kaynak ve tarih belirt." : "",
       `<gorev>\n${userText}\n</gorev>`,
     ].filter(Boolean).join("\n\n");
   }
 
-  /* Tek bir AI çağrısı (akışlı). onText: metin parçacıkları için geri çağırma. */
-  async function run(messages, { web = false, onText, signal } = {}) {
+  /* Tek bir AI çağrısı (akışlı). onText: metin parçacıkları için geri çağırma.
+     ctx: bağlam seçenekleri — sistem istemi de buna göre seçilir (tür analizinde hedefsiz). */
+  async function run(messages, { web = false, onText, signal, ctx } = {}) {
     const client = await getClient();
     const model = Store.data.settings.model || "claude-opus-5-5";
     const params = {
       model,
       max_tokens: 16000,
-      system: SYSTEM,
+      system: systemFor(ctx),
       output_config: { effort: "medium" },
       messages: [...messages],
     };
@@ -291,12 +315,12 @@ Biçim: 2–4 cümlelik kısa bir özetle başla, ardından başlıklar, madde i
           `1) Bu türün portföyümdeki payı risk profilime ve yatırım ufkuma göre uygun mu? Önerdiğin pay aralığı.\n` +
           `2) Her varlık için karar tablosu: | Varlık | Karar (Tut/Artır/Azalt/Sat) | Tutar (TL) | Gerekçe |\n` +
           `3) Bu tür içinde daha iyi alternatifler (somut kod/araç, güncel getirileri web'den; kaynak ve tarih belirt).\n` +
-          `4) Önerilen işlemler tablosu. Diğer türlere yalnızca bu türün payı açısından değin.`
+          `4) Önerilen işlemler tablosu (yalnızca bu türdeki varlıklar ve bu türe girecek yeni araçlar).`
         : `Portföyümde "${label}" türünde varlık yok. Bu türü portföyüme eklemeli miyim?\n` +
           `Odak: ${TYPE_FOCUS[typeKey] || TYPE_FOCUS.diger}.\n` +
-          `1) Risk profilime ve yatırım ufkuma göre bu türe ne kadar pay mantıklı (veya hiç gerekmiyor mu)?\n` +
-          `2) Eklenecekse hangi somut araçlarla (kod/araç, güncel getirileri web'den; kaynak ve tarih belirt) ve hangi mevcut varlıklardan kaynak ayrılmalı.\n` +
-          `3) Önerilen işlemler tablosu.`,
+          `1) Risk profilime ve yatırım ufkuma göre bu türe portföyümün yüzde kaçı ayrılabilir (veya hiç gerekmiyor mu)?\n` +
+          `2) Eklenecekse hangi somut araçlarla (kod/araç, güncel getirileri web'den; kaynak ve tarih belirt).\n` +
+          `3) Önerilen işlemler tablosu (yalnızca bu türdeki yeni araçlar).`,
     }),
     besAccount: (name) => ({
       title: `BES analizi: ${name}`, web: true, ctx: { type: "bes" },
@@ -304,7 +328,7 @@ Biçim: 2–4 cümlelik kısa bir özetle başla, ardından başlıklar, madde i
     }),
     policy: (name) => ({
       title: `Sigorta değerlendirmesi: ${name}`, web: true, ctx: { type: "sigorta" },
-      prompt: `"${name}" birikimli hayat sigortası poliçemi değerlendir: ima edilen yıllık döviz getirisini güncel döviz alternatifleriyle (web'den güncel oranlar; kaynak ve tarih belirt) ve döviz enflasyonuyla karşılaştır; hayat teminatı ve vergi avantajını hesaba kat. Devam etmek, prim ödemesiz hale getirmek ve erken çıkış (iştira) seçeneklerini artı/eksileriyle karşılaştır ve portföyümdeki yerini (döviz payı, likidite) yorumla.`,
+      prompt: `"${name}" birikimli hayat sigortası poliçemi değerlendir: ima edilen yıllık döviz getirisini güncel döviz alternatifleriyle (web'den güncel oranlar; kaynak ve tarih belirt) ve döviz enflasyonuyla karşılaştır; hayat teminatı ve vergi avantajını hesaba kat. Devam etmek, prim ödemesiz hale getirmek ve erken çıkış (iştira) seçeneklerini artı/eksileriyle karşılaştır; likidite ve kur riski açısından yorumla.`,
     }),
     invest: ({ amount, cur, tl, note }) => ({
       title: `Yeni para: ${amount.toLocaleString("tr-TR")} ${cur}`, web: true,
@@ -328,7 +352,7 @@ Biçim: 2–4 cümlelik kısa bir özetle başla, ardından başlıklar, madde i
     { id: "news", label: "Piyasa gündemi beni nasıl etkiler?", web: true, prompt: "Son 1–2 haftadaki önemli piyasa gelişmelerini (faiz, kur, enflasyon, altın, borsa, küresel piyasalar) web'den özetle ve portföyümü nasıl etkileyebileceğini değerlendir. Gerekirse somut öneri ver; kaynak ve tarih belirt." },
   ];
 
-  return { run, contextMessage, buildContext, manualPrompt, CLAUDE_WEB_URL, TASKS, PRESETS };
+  return { run, contextMessage, buildContext, manualPrompt, systemFor, CLAUDE_WEB_URL, TASKS, PRESETS };
 })();
 
 /* Minimal ve güvenli markdown → HTML (önce HTML kaçışı yapılır) */
