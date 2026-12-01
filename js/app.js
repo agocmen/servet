@@ -16,7 +16,7 @@
 
   function refresh() {
     Store.snapshot(S());
-    renderDashboard(); renderAssets(); renderGoals(); renderReport(); renderSaved();
+    renderDashboard(); renderAssets(); renderGoals(); renderReport(); renderSaved(); renderAI();
   }
 
   /* ---------- Navigasyon ---------- */
@@ -166,7 +166,7 @@
     if (ai) {
       const a = D().assets.find((x) => x.id === ai.dataset.besAi);
       const t = a.type === "sigorta" ? AI.TASKS.policy(a.name) : AI.TASKS.besAccount(a.name);
-      show("ai"); ask(t.prompt, { title: t.title, web: true });
+      show("ai"); runTask(t);
     }
   });
   $("#btn-add-asset").addEventListener("click", () => assetModal());
@@ -467,7 +467,7 @@
 
   function goalModal(g) {
     const edit = !!g, st = D().settings;
-    g = g || { kind: "fire", name: "Finansal özgürlük", currency: "TRY", fxInflation: 2.5, annualExpense: (st.monthlyExpense || 0) * 12 || "", swr: 4, target: "", targetDate: "", useWholePortfolio: true, currentAmount: "", monthly: st.monthlySaving || "", expectedReturn: Math.max(st.inflation + 5, 10) };
+    g = g || { kind: "fire", name: "Finansal özgürlük", currency: "TRY", fxInflation: 2.5, annualExpense: "", swr: 4, target: "", targetDate: "", useWholePortfolio: true, currentAmount: "", monthly: st.monthlySaving || "", expectedReturn: Math.max(st.inflation + 5, 10) };
     const curOpts = [["TRY", "TL (₺)"], ["USD", "ABD doları ($)"], ["EUR", "Euro (€)"]]
       .map(([k, l]) => `<option value="${k}" ${k === (g.currency || "TRY") ? "selected" : ""}>${l}</option>`).join("");
     openModal(`
@@ -531,13 +531,19 @@
     $$("#view-ai button, #report-ai").forEach((x) => (x.disabled = b));
   }
 
-  /* Görev çalıştır: sohbetin ilk mesajına güncel portföy verisi eklenir */
-  async function ask(userText, { title, web = false, save = true, target } = {}) {
+  /* Görev çalıştır: sohbetin ilk mesajına güncel portföy verisi eklenir.
+     fresh: yeni konu başlatır (önceki sohbet bağlamı silinir, görünen geçmiş kalır).
+     ctx: bağlam seçenekleri (ör. {type:"hisse"} → yalnızca o tür, hedefsiz). */
+  async function ask(userText, { title, web = false, save = true, target, fresh = false, ctx } = {}) {
     if (busy) return;
-    if (!Store.getApiKey()) return manualAsk(userText, { title, web, target });
+    if (fresh && !target) {
+      chat = [];
+      if (log.children.length) log.insertAdjacentHTML("beforeend", `<div class="chat-sep"><span>Yeni konu</span></div>`);
+    }
+    if (!Store.getApiKey()) return manualAsk(userText, { title, web, target, ctx });
     setBusy(true);
     const firstTurn = chat.length === 0;
-    const content = (firstTurn ? AI.contextMessage() + "\n\n" : "") + userText;
+    const content = (firstTurn ? AI.contextMessage(ctx) + "\n\n" : "") + userText;
     chat.push({ role: "user", content });
     if (!target) addBubble("user", esc(title || userText));
     const out = target || addBubble("assistant", `<div class="md typing">Düşünüyor…</div>`);
@@ -565,9 +571,15 @@
       if (isConnectionError(err)) {
         const host = document.createElement("div");
         body.after(host);
-        manualPanel(host, AI.manualPrompt(userText, { web }), title || userText.slice(0, 60), web);
+        manualPanel(host, AI.manualPrompt(userText, { web, ctx }), title || userText.slice(0, 60), web);
       }
     } finally { setBusy(false); }
+  }
+
+  /* Hazır görev (TASKS öğesi): her zaman yeni konu olarak, sohbet kutusuna kaydırarak çalışır */
+  function runTask(t) {
+    $("#ai-chat").scrollIntoView({ behavior: "smooth", block: "start" });
+    return ask(t.prompt, { title: t.title, web: !!t.web, ctx: t.ctx, fresh: true });
   }
 
   function isConnectionError(err) {
@@ -575,8 +587,8 @@
   }
 
   /* ---------- API anahtarı olmadan: Claude.ai'ye kopyala-yapıştır ---------- */
-  function manualAsk(userText, { title, web = false, target } = {}) {
-    const prompt = AI.manualPrompt(userText, { web });
+  function manualAsk(userText, { title, web = false, target, ctx } = {}) {
+    const prompt = AI.manualPrompt(userText, { web, ctx });
     let host = target;
     if (!host) {
       addBubble("user", esc(title || userText));
@@ -642,39 +654,74 @@
     return err?.message || String(err);
   }
 
-  $$("[data-ai]").forEach((b) => b.addEventListener("click", () => {
-    const t = AI.TASKS[b.dataset.ai];
-    if (b.dataset.ai === "bes" && !D().assets.some(Calc.isBes)) { toast("Önce fon bazında bir BES hesabı ekleyin"); return; }
-    ask(t.prompt, { title: t.title, web: !!t.web });
+  /* ---- Dört ana işlem ---- */
+  const RISK_LABEL = { muhafazakar: "Muhafazakâr", dengeli: "Dengeli", agresif: "Agresif" };
+  function renderAI() {
+    const st = D().settings, s = S(), T = Store.ASSET_TYPES;
+    const risk = RISK_LABEL[st.riskProfile] || st.riskProfile || "—";
+    $("#ai-profile").innerHTML = `Risk profili: <b>${esc(risk)}</b> · Yatırım ufku: <b>${st.horizon ? st.horizon + " yıl" : "—"}</b> · <a href="#settings" data-go="settings">değiştir</a>`;
+    const held = Object.entries(s.byType).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+    $("#ai-types").innerHTML = held.length
+      ? held.map(([k, v]) => `<button class="btn" type="button" data-type="${k}">${esc(T[k]?.label || k)} <span class="muted">%${Math.round((v / (s.total || 1)) * 100)}</span></button>`).join("")
+      : `<span class="muted small">Henüz varlık yok.</span>`;
+    const heldSet = new Set(held.map(([k]) => k));
+    $("#ai-type-other").innerHTML = `<option value="">Seçin…</option>` +
+      Object.entries(T).filter(([k]) => !heldSet.has(k) && k !== "diger").map(([k, t]) => `<option value="${k}">${esc(t.label)}</option>`).join("");
+  }
+
+  function openPanel(name) {
+    $$(".ai-action[aria-expanded]").forEach((b) => {
+      const open = b.dataset.act === name && b.getAttribute("aria-expanded") !== "true";
+      b.setAttribute("aria-expanded", open); b.classList.toggle("active", open);
+      $("#ai-panel-" + b.dataset.act).hidden = !open;
+      if (open) { const f = $("input, button", $("#ai-panel-" + b.dataset.act)); f && f.focus(); }
+    });
+  }
+  const hasAssets = () => { if (D().assets.length) return true; toast("Önce Varlıklar sayfasından varlık ekleyin"); return false; };
+
+  $$(".ai-action").forEach((b) => b.addEventListener("click", () => {
+    const act = b.dataset.act;
+    if (act === "invest" || act === "type") return openPanel(act);
+    openPanel(null);
+    if (hasAssets()) runTask(AI.TASKS[act]);
   }));
-  $("#opp-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const idea = $("#opp-input").value.trim(); if (!idea) return;
-    const t = AI.TASKS.opportunity(idea);
-    ask(t.prompt, { title: t.title, web: $("#opp-web").checked });
-    $("#opp-input").value = "";
-  });
+
   $("#invest-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const amount = +$("#inv-amount").value, cur = $("#inv-cur").value;
     if (!(amount > 0)) return;
     const rate = cur === "TRY" ? 1 : Rates.rate(cur);
     if (!(rate > 0)) { toast(`TCMB ${cur} kuru alınamadı`); return; }
-    const t = AI.TASKS.invest({ amount, cur, tl: amount * rate, recurring: $("#inv-recurring").value === "1", horizon: $("#inv-horizon").value, note: $("#inv-note").value.trim() });
-    ask(t.prompt, { title: t.title, web: true });
-    $("#chat-log").scrollIntoView({ behavior: "smooth", block: "start" });
+    runTask(AI.TASKS.invest({ amount, cur, tl: amount * rate, note: $("#inv-note").value.trim() }));
   });
-  $("#inv-monthly").addEventListener("click", () => {
-    const m = Number(D().settings.monthlySaving) || 0;
-    if (!m) { toast("Önce Ayarlar'da aylık yatırım kapasitenizi girin"); return; }
-    $("#inv-amount").value = m; $("#inv-cur").value = "TRY"; $("#inv-recurring").value = "1";
+
+  function typeTask(k) {
+    const held = D().assets.some((a) => a.type === k && Calc.value(a) > 0);
+    runTask(AI.TASKS.type(k, Store.ASSET_TYPES[k]?.label || k, held));
+  }
+  $("#ai-types").addEventListener("click", (e) => { const b = e.target.closest("[data-type]"); if (b) typeTask(b.dataset.type); });
+  $("#ai-type-other").addEventListener("change", (e) => { const k = e.target.value; e.target.value = ""; if (k) typeTask(k); });
+
+  /* ---- Sohbet ve hazır kartlar ---- */
+  $("#ai-presets").innerHTML = AI.PRESETS.map((p) => `<button class="btn small" type="button" data-preset="${p.id}">${esc(p.label)}</button>`).join("");
+  $("#ai-presets").addEventListener("click", (e) => {
+    const b = e.target.closest("[data-preset]"); if (!b) return;
+    const p = AI.PRESETS.find((x) => x.id === b.dataset.preset);
+    if (p.fill) {
+      // Kullanıcının tamamlayacağı soru: kutuya yaz, imleci sona koy
+      const inp = $("#chat-input");
+      inp.value = p.fill; $("#chat-web").checked = !!p.web;
+      inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length);
+      return;
+    }
+    runTask({ title: p.label, prompt: p.prompt, web: !!p.web });
   });
 
   $("#chat-form").addEventListener("submit", (e) => {
     e.preventDefault();
     const q = $("#chat-input").value.trim(); if (!q) return;
     $("#chat-input").value = "";
-    ask(q, { save: false });
+    ask(q, { save: false, web: $("#chat-web").checked });
   });
   $("#chat-clear").addEventListener("click", () => { chat = []; log.innerHTML = ""; });
 
@@ -795,7 +842,7 @@
   /* ---------- Ayarlar ---------- */
   function fillSettings() {
     const f = $("#settings-form"), st = D().settings;
-    for (const k of ["inflation", "riskProfile", "monthlyExpense", "monthlySaving", "age", "horizon", "model"]) if (f.elements[k]) f.elements[k].value = st[k] ?? "";
+    for (const k of ["inflation", "riskProfile", "monthlySaving", "age", "horizon", "model"]) if (f.elements[k]) f.elements[k].value = st[k] ?? "";
     f.elements.anonymize.checked = !!st.anonymize;
     renderFx();
     f.elements.apiKey.value = Store.getApiKey();
@@ -806,7 +853,6 @@
     const f = e.target, st = D().settings;
     st.inflation = +f.elements.inflation.value || 0;
     st.riskProfile = f.elements.riskProfile.value;
-    st.monthlyExpense = +f.elements.monthlyExpense.value || 0;
     st.monthlySaving = +f.elements.monthlySaving.value || 0;
     st.age = +f.elements.age.value || null;
     st.horizon = +f.elements.horizon.value || null;
