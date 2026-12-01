@@ -161,7 +161,9 @@ Kesin kurallar:
         kar_zarar_yuzde: c > 0 && !(Calc.isBes(a) && !(Number(a.contribution) > 0)) ? +(((v - c) / c) * 100).toFixed(1) : null,
         ...(anon || !a.note ? {} : { not: a.note }),
         ...(a.type === "fon" && Store.FUND_CATEGORIES[a.category] ? { fon_kategorisi: Store.FUND_CATEGORIES[a.category].label, risk_1_4: Store.FUND_CATEGORIES[a.category].risk } : {}),
-        ...priceContext(Calc.live(a)),
+        ...(T[a.type]?.mode === "para"
+          ? { para_birimi: a.currency === "XXX" ? "diğer" : a.currency, tutar: Number(a.quantity) || 0, ...(a.currency !== "TRY" ? { kur_kaynagi: Calc.live(a)?.source || "elle", kur_tarihi: Calc.live(a)?.date } : {}) }
+          : priceContext(Calc.live(a))),
         ...(Calc.isBes(a) ? { bes: besContext(a, anon) } : {}),
         ...(Calc.isPolicy(a) ? { sigorta: policyContext(a, anon) } : {}),
       }));
@@ -197,7 +199,7 @@ Kesin kurallar:
       const v = s.byType[focus] || 0, c = assets.reduce((t, x) => t + x.maliyet_tl, 0);
       return {
         tarih: Store.today(), kullanici: user,
-        ...(focus === "doviz" || focus === "sigorta" ? { kurlar: fx } : {}),
+        ...(focus === "doviz" || focus === "nakit" || focus === "sigorta" ? { kurlar: fx } : {}),
         incelenen_tur: {
           tur: T[focus]?.label || focus, deger_tl: Math.round(v), maliyet_tl: Math.round(c),
           portfoy_payi_yuzde: +((v / (s.total || 1)) * 100).toFixed(1), varlik_sayisi: assets.length,
