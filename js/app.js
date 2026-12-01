@@ -515,6 +515,7 @@
 
   /* ---------- AI Danışman ---------- */
   let chat = []; // {role, content} — yalnızca bellekte tutulur
+  let chatCtx;   // geçerli konunun bağlam seçenekleri (ör. {type:"hisse"})
   const log = $("#chat-log");
   let busy = false;
 
@@ -536,10 +537,11 @@
      ctx: bağlam seçenekleri (ör. {type:"hisse"} → yalnızca o tür, hedefsiz). */
   async function ask(userText, { title, web = false, save = true, target, fresh = false, ctx } = {}) {
     if (busy) return;
-    if (fresh && !target) {
-      chat = [];
-      if (log.children.length) log.insertAdjacentHTML("beforeend", `<div class="chat-sep"><span>Yeni konu</span></div>`);
-    }
+    if (fresh || target) {
+      chat = []; chatCtx = ctx;
+      if (!target && log.children.length) log.insertAdjacentHTML("beforeend", `<div class="chat-sep"><span>Yeni konu</span></div>`);
+    } else if (chat.length) ctx = chatCtx;   // takip sorusu: konunun bağlamı ve sistem istemi korunur
+    else chatCtx = ctx;
     if (!Store.getApiKey()) return manualAsk(userText, { title, web, target, ctx });
     setBusy(true);
     const firstTurn = chat.length === 0;
@@ -550,7 +552,7 @@
     const body = target || $(".md", out);
     if (target) { body.classList.add("typing"); body.textContent = "Düşünüyor…"; }
     try {
-      const res = await AI.run(chat, { web, onText: (t) => { body.innerHTML = renderMarkdown(t); log.scrollTop = log.scrollHeight; } });
+      const res = await AI.run(chat, { web, ctx, onText: (t) => { body.innerHTML = renderMarkdown(t); log.scrollTop = log.scrollHeight; } });
       body.classList.remove("typing");
       body.innerHTML = renderMarkdown(res.text);
       if (res.sources.length) {
@@ -723,7 +725,7 @@
     $("#chat-input").value = "";
     ask(q, { save: false, web: $("#chat-web").checked });
   });
-  $("#chat-clear").addEventListener("click", () => { chat = []; log.innerHTML = ""; });
+  $("#chat-clear").addEventListener("click", () => { chat = []; chatCtx = undefined; log.innerHTML = ""; });
 
   /* ---------- Raporlar ---------- */
   let reportDays = 1;
