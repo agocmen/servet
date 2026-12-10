@@ -1,474 +1,474 @@
 {
   "kaynak": "Yahoo Finance (BIST, gayriresmi)",
-  "tarih": "2026-12-09",
+  "tarih": "2026-12-10",
   "hisseler": {
     "AEFES": {
-      "fiyat": 14.81,
-      "tarih": "2026-12-09"
+      "fiyat": 15.53,
+      "tarih": "2026-12-10"
     },
     "AGHOL": {
-      "fiyat": 23.3,
-      "tarih": "2026-12-09"
+      "fiyat": 24.08,
+      "tarih": "2026-12-10"
     },
     "AGROT": {
-      "fiyat": 1.02,
-      "tarih": "2026-12-09"
+      "fiyat": 1.01,
+      "tarih": "2026-12-10"
     },
     "AHGAZ": {
-      "fiyat": 47.04,
-      "tarih": "2026-12-09"
+      "fiyat": 47.4,
+      "tarih": "2026-12-10"
     },
     "AKBNK": {
       "fiyat": 56.25,
-      "tarih": "2026-12-09"
+      "tarih": "2026-12-10"
     },
     "AKFYE": {
-      "fiyat": 2.62,
-      "tarih": "2026-12-09"
+      "fiyat": 2.65,
+      "tarih": "2026-12-10"
     },
     "AKSA": {
-      "fiyat": 10.28,
-      "tarih": "2026-12-09"
+      "fiyat": 10.17,
+      "tarih": "2026-12-10"
     },
     "AKSEN": {
-      "fiyat": 62.4,
-      "tarih": "2026-12-09"
+      "fiyat": 63.2,
+      "tarih": "2026-12-10"
     },
     "ALARK": {
-      "fiyat": 103.8,
-      "tarih": "2026-12-09"
+      "fiyat": 103.7,
+      "tarih": "2026-12-10"
     },
     "ALBRK": {
-      "fiyat": 7.04,
-      "tarih": "2026-12-09"
+      "fiyat": 6.99,
+      "tarih": "2026-12-10"
     },
     "ALFAS": {
-      "fiyat": 20.48,
-      "tarih": "2026-12-09"
+      "fiyat": 20.26,
+      "tarih": "2026-12-10"
     },
     "ALTNY": {
-      "fiyat": 10.24,
-      "tarih": "2026-12-09"
+      "fiyat": 10.35,
+      "tarih": "2026-12-10"
     },
     "ANSGR": {
-      "fiyat": 19.94,
-      "tarih": "2026-12-09"
+      "fiyat": 20.86,
+      "tarih": "2026-12-10"
     },
     "ARCLK": {
-      "fiyat": 58.65,
-      "tarih": "2026-12-09"
+      "fiyat": 59.0,
+      "tarih": "2026-12-10"
     },
     "ASELS": {
       "fiyat": 350.0,
-      "tarih": "2026-12-09"
+      "tarih": "2026-12-10"
     },
     "ASTOR": {
-      "fiyat": 161.4,
-      "tarih": "2026-12-09"
+      "fiyat": 157.7,
+      "tarih": "2026-12-10"
     },
     "AVPGY": {
-      "fiyat": 49.0,
-      "tarih": "2026-12-09"
+      "fiyat": 48.26,
+      "tarih": "2026-12-10"
     },
     "BANVT": {
-      "fiyat": 99.05,
-      "tarih": "2026-12-09"
+      "fiyat": 105.5,
+      "tarih": "2026-12-10"
     },
     "BERA": {
-      "fiyat": 9.32,
-      "tarih": "2026-12-09"
+      "fiyat": 9.37,
+      "tarih": "2026-12-10"
     },
     "BIMAS": {
-      "fiyat": 377.25,
-      "tarih": "2026-12-09"
+      "fiyat": 376.0,
+      "tarih": "2026-12-10"
     },
     "BINHO": {
-      "fiyat": 3.07,
-      "tarih": "2026-12-09"
+      "fiyat": 2.9,
+      "tarih": "2026-12-10"
     },
     "BJKAS": {
-      "fiyat": 1.02,
-      "tarih": "2026-12-09"
+      "fiyat": 1.01,
+      "tarih": "2026-12-10"
     },
     "BRSAN": {
-      "fiyat": 662.0,
-      "tarih": "2026-12-09"
+      "fiyat": 658.0,
+      "tarih": "2026-12-10"
     },
     "BRYAT": {
-      "fiyat": 1113.0,
-      "tarih": "2026-12-09"
+      "fiyat": 1197.0,
+      "tarih": "2026-12-10"
     },
     "BSOKE": {
-      "fiyat": 5.28,
-      "tarih": "2026-12-09"
+      "fiyat": 4.98,
+      "tarih": "2026-12-10"
     },
     "BTCIM": {
-      "fiyat": 1.63,
-      "tarih": "2026-12-09"
+      "fiyat": 1.64,
+      "tarih": "2026-12-10"
     },
     "CANTE": {
       "fiyat": 0.82,
-      "tarih": "2026-12-09"
+      "tarih": "2026-12-10"
     },
     "CCOLA": {
-      "fiyat": 76.8,
-      "tarih": "2026-12-09"
+      "fiyat": 78.6,
+      "tarih": "2026-12-10"
     },
     "CIMSA": {
-      "fiyat": 39.56,
-      "tarih": "2026-12-09"
+      "fiyat": 40.1,
+      "tarih": "2026-12-10"
     },
     "CLEBI": {
-      "fiyat": 1120.0,
-      "tarih": "2026-12-09"
+      "fiyat": 1137.0,
+      "tarih": "2026-12-10"
     },
     "CVKMD": {
-      "fiyat": 11.69,
-      "tarih": "2026-12-09"
+      "fiyat": 11.65,
+      "tarih": "2026-12-10"
     },
     "CWENE": {
-      "fiyat": 17.62,
-      "tarih": "2026-12-09"
+      "fiyat": 17.1,
+      "tarih": "2026-12-10"
     },
     "DEVA": {
-      "fiyat": 64.75,
-      "tarih": "2026-12-09"
+      "fiyat": 63.45,
+      "tarih": "2026-12-10"
     },
     "DOAS": {
-      "fiyat": 106.1,
-      "tarih": "2026-12-09"
+      "fiyat": 107.7,
+      "tarih": "2026-12-10"
     },
     "DOHOL": {
-      "fiyat": 14.34,
-      "tarih": "2026-12-09"
+      "fiyat": 14.45,
+      "tarih": "2026-12-10"
     },
     "DSTKF": {
-      "fiyat": 103.8,
-      "tarih": "2026-12-09"
+      "fiyat": 114.1,
+      "tarih": "2026-12-10"
     },
     "ECILC": {
-      "fiyat": 46.1,
-      "tarih": "2026-12-09"
+      "fiyat": 46.5,
+      "tarih": "2026-12-10"
     },
     "EGEEN": {
-      "fiyat": 3955.0,
-      "tarih": "2026-12-09"
+      "fiyat": 4032.5,
+      "tarih": "2026-12-10"
     },
     "EKGYO": {
-      "fiyat": 14.83,
-      "tarih": "2026-12-09"
+      "fiyat": 14.96,
+      "tarih": "2026-12-10"
     },
     "ENERY": {
-      "fiyat": 15.55,
-      "tarih": "2026-12-09"
+      "fiyat": 15.69,
+      "tarih": "2026-12-10"
     },
     "ENJSA": {
-      "fiyat": 100.8,
-      "tarih": "2026-12-09"
+      "fiyat": 102.2,
+      "tarih": "2026-12-10"
     },
     "ENKAI": {
-      "fiyat": 78.15,
-      "tarih": "2026-12-09"
+      "fiyat": 78.4,
+      "tarih": "2026-12-10"
     },
     "ENTRA": {
-      "fiyat": 4.54,
-      "tarih": "2026-12-09"
+      "fiyat": 4.53,
+      "tarih": "2026-12-10"
     },
     "EREGL": {
       "fiyat": 30.88,
-      "tarih": "2026-12-09"
+      "tarih": "2026-12-10"
     },
     "EUPWR": {
-      "fiyat": 31.74,
-      "tarih": "2026-12-09"
+      "fiyat": 30.92,
+      "tarih": "2026-12-10"
     },
     "FENER": {
-      "fiyat": 1.74,
-      "tarih": "2026-12-09"
+      "fiyat": 1.68,
+      "tarih": "2026-12-10"
     },
     "FROTO": {
-      "fiyat": 63.3,
-      "tarih": "2026-12-09"
+      "fiyat": 62.5,
+      "tarih": "2026-12-10"
     },
     "GARAN": {
-      "fiyat": 136.3,
-      "tarih": "2026-12-09"
+      "fiyat": 137.3,
+      "tarih": "2026-12-10"
     },
     "GESAN": {
-      "fiyat": 28.14,
-      "tarih": "2026-12-09"
+      "fiyat": 27.64,
+      "tarih": "2026-12-10"
     },
     "GLRMK": {
-      "fiyat": 111.8,
-      "tarih": "2026-12-09"
+      "fiyat": 111.6,
+      "tarih": "2026-12-10"
     },
     "GOLTS": {
-      "fiyat": 205.5,
-      "tarih": "2026-12-09"
+      "fiyat": 206.6,
+      "tarih": "2026-12-10"
     },
     "GRSEL": {
-      "fiyat": 213.2,
-      "tarih": "2026-12-09"
+      "fiyat": 212.0,
+      "tarih": "2026-12-10"
     },
     "GRTHO": {
-      "fiyat": 62.0,
-      "tarih": "2026-12-09"
+      "fiyat": 60.4,
+      "tarih": "2026-12-10"
     },
     "GSRAY": {
       "fiyat": 0.65,
-      "tarih": "2026-12-09"
+      "tarih": "2026-12-10"
     },
     "GUBRF": {
-      "fiyat": 282.0,
-      "tarih": "2026-12-09"
+      "fiyat": 281.5,
+      "tarih": "2026-12-10"
     },
     "HALKB": {
-      "fiyat": 35.3,
-      "tarih": "2026-12-09"
+      "fiyat": 36.58,
+      "tarih": "2026-12-10"
     },
     "HEKTS": {
-      "fiyat": 1.43,
-      "tarih": "2026-12-09"
+      "fiyat": 1.44,
+      "tarih": "2026-12-10"
     },
     "INDES": {
-      "fiyat": 7.86,
-      "tarih": "2026-12-09"
+      "fiyat": 8.11,
+      "tarih": "2026-12-10"
     },
     "ISCTR": {
-      "fiyat": 11.22,
-      "tarih": "2026-12-09"
+      "fiyat": 11.24,
+      "tarih": "2026-12-10"
     },
     "ISMEN": {
-      "fiyat": 24.5,
-      "tarih": "2026-12-09"
+      "fiyat": 24.88,
+      "tarih": "2026-12-10"
     },
     "IZENR": {
-      "fiyat": 3.24,
-      "tarih": "2026-12-09"
+      "fiyat": 3.26,
+      "tarih": "2026-12-10"
     },
     "KAREL": {
-      "fiyat": 3.74,
-      "tarih": "2026-12-09"
+      "fiyat": 3.65,
+      "tarih": "2026-12-10"
     },
     "KCAER": {
-      "fiyat": 9.85,
-      "tarih": "2026-12-09"
+      "fiyat": 9.77,
+      "tarih": "2026-12-10"
     },
     "KCHOL": {
-      "fiyat": 181.8,
-      "tarih": "2026-12-09"
+      "fiyat": 183.2,
+      "tarih": "2026-12-10"
     },
     "KONTR": {
-      "fiyat": 1.73,
-      "tarih": "2026-12-09"
+      "fiyat": 1.68,
+      "tarih": "2026-12-10"
     },
     "KONYA": {
-      "fiyat": 2670.0,
-      "tarih": "2026-12-09"
+      "fiyat": 2680.0,
+      "tarih": "2026-12-10"
     },
     "KRDMD": {
-      "fiyat": 35.24,
-      "tarih": "2026-12-09"
+      "fiyat": 35.2,
+      "tarih": "2026-12-10"
     },
     "KTLEV": {
-      "fiyat": 13.37,
-      "tarih": "2026-12-09"
+      "fiyat": 12.04,
+      "tarih": "2026-12-10"
     },
     "KUYAS": {
-      "fiyat": 9.77,
-      "tarih": "2026-12-09"
+      "fiyat": 9.8,
+      "tarih": "2026-12-10"
     },
     "LIDER": {
-      "fiyat": 5.08,
-      "tarih": "2026-12-09"
+      "fiyat": 5.4,
+      "tarih": "2026-12-10"
     },
     "LMKDC": {
-      "fiyat": 20.1,
-      "tarih": "2026-12-09"
+      "fiyat": 19.9,
+      "tarih": "2026-12-10"
     },
     "LOGO": {
-      "fiyat": 119.9,
-      "tarih": "2026-12-09"
+      "fiyat": 122.2,
+      "tarih": "2026-12-10"
     },
     "MAGEN": {
-      "fiyat": 3.13,
-      "tarih": "2026-12-09"
+      "fiyat": 2.98,
+      "tarih": "2026-12-10"
     },
     "MAVI": {
-      "fiyat": 30.2,
-      "tarih": "2026-12-09"
+      "fiyat": 27.74,
+      "tarih": "2026-12-10"
     },
     "MGROS": {
-      "fiyat": 394.5,
-      "tarih": "2026-12-09"
+      "fiyat": 402.25,
+      "tarih": "2026-12-10"
     },
     "MIATK": {
-      "fiyat": 21.4,
-      "tarih": "2026-12-09"
+      "fiyat": 22.1,
+      "tarih": "2026-12-10"
     },
     "MPARK": {
-      "fiyat": 436.25,
-      "tarih": "2026-12-09"
+      "fiyat": 439.5,
+      "tarih": "2026-12-10"
     },
     "NETAS": {
-      "fiyat": 42.64,
-      "tarih": "2026-12-09"
+      "fiyat": 42.22,
+      "tarih": "2026-12-10"
     },
     "OBAMS": {
-      "fiyat": 2.95,
-      "tarih": "2026-12-09"
+      "fiyat": 2.89,
+      "tarih": "2026-12-10"
     },
     "ODAS": {
-      "fiyat": 3.61,
-      "tarih": "2026-12-09"
+      "fiyat": 3.6,
+      "tarih": "2026-12-10"
     },
     "OTKAR": {
-      "fiyat": 293.5,
-      "tarih": "2026-12-09"
+      "fiyat": 294.25,
+      "tarih": "2026-12-10"
     },
     "OYAKC": {
-      "fiyat": 16.97,
-      "tarih": "2026-12-09"
+      "fiyat": 16.94,
+      "tarih": "2026-12-10"
     },
     "PASEU": {
-      "fiyat": 26.02,
-      "tarih": "2026-12-09"
+      "fiyat": 24.62,
+      "tarih": "2026-12-10"
     },
     "PATEK": {
-      "fiyat": 7.92,
-      "tarih": "2026-12-09"
+      "fiyat": 7.55,
+      "tarih": "2026-12-10"
     },
     "PETKM": {
-      "fiyat": 14.47,
-      "tarih": "2026-12-09"
+      "fiyat": 14.66,
+      "tarih": "2026-12-10"
     },
     "PGSUS": {
-      "fiyat": 146.2,
-      "tarih": "2026-12-09"
+      "fiyat": 149.4,
+      "tarih": "2026-12-10"
     },
     "QUAGR": {
       "fiyat": 1.55,
-      "tarih": "2026-12-09"
+      "tarih": "2026-12-10"
     },
     "RALYH": {
       "fiyat": 4.2,
-      "tarih": "2026-12-09"
+      "tarih": "2026-12-10"
     },
     "REEDR": {
-      "fiyat": 2.07,
-      "tarih": "2026-12-09"
+      "fiyat": 2.08,
+      "tarih": "2026-12-10"
     },
     "SAHOL": {
-      "fiyat": 73.6,
-      "tarih": "2026-12-09"
+      "fiyat": 74.05,
+      "tarih": "2026-12-10"
     },
     "SASA": {
-      "fiyat": 1.3,
-      "tarih": "2026-12-09"
+      "fiyat": 1.32,
+      "tarih": "2026-12-10"
     },
     "SELEC": {
-      "fiyat": 84.4,
-      "tarih": "2026-12-09"
+      "fiyat": 92.8,
+      "tarih": "2026-12-10"
     },
     "SISE": {
-      "fiyat": 29.94,
-      "tarih": "2026-12-09"
+      "fiyat": 30.22,
+      "tarih": "2026-12-10"
     },
     "SKBNK": {
-      "fiyat": 2.9,
-      "tarih": "2026-12-09"
+      "fiyat": 2.93,
+      "tarih": "2026-12-10"
     },
     "SMRTG": {
-      "fiyat": 3.39,
-      "tarih": "2026-12-09"
+      "fiyat": 3.36,
+      "tarih": "2026-12-10"
     },
     "SNGYO": {
-      "fiyat": 2.17,
-      "tarih": "2026-12-09"
+      "fiyat": 2.16,
+      "tarih": "2026-12-10"
     },
     "SOKM": {
-      "fiyat": 34.94,
-      "tarih": "2026-12-09"
+      "fiyat": 35.06,
+      "tarih": "2026-12-10"
     },
     "TABGD": {
-      "fiyat": 172.0,
-      "tarih": "2026-12-09"
+      "fiyat": 171.2,
+      "tarih": "2026-12-10"
     },
     "TAVHL": {
-      "fiyat": 280.25,
-      "tarih": "2026-12-09"
+      "fiyat": 282.5,
+      "tarih": "2026-12-10"
     },
     "TCELL": {
-      "fiyat": 76.2,
-      "tarih": "2026-12-09"
+      "fiyat": 78.9,
+      "tarih": "2026-12-10"
     },
     "THYAO": {
-      "fiyat": 309.5,
-      "tarih": "2026-12-09"
+      "fiyat": 314.0,
+      "tarih": "2026-12-10"
     },
     "TKFEN": {
-      "fiyat": 184.6,
-      "tarih": "2026-12-09"
+      "fiyat": 183.1,
+      "tarih": "2026-12-10"
     },
     "TOASO": {
-      "fiyat": 255.25,
-      "tarih": "2026-12-09"
+      "fiyat": 276.0,
+      "tarih": "2026-12-10"
     },
     "TRENJ": {
-      "fiyat": 73.95,
-      "tarih": "2026-12-09"
+      "fiyat": 72.5,
+      "tarih": "2026-12-10"
     },
     "TRMET": {
-      "fiyat": 109.0,
-      "tarih": "2026-12-09"
+      "fiyat": 106.8,
+      "tarih": "2026-12-10"
     },
     "TSKB": {
-      "fiyat": 8.62,
-      "tarih": "2026-12-09"
+      "fiyat": 8.47,
+      "tarih": "2026-12-10"
     },
     "TTKOM": {
-      "fiyat": 40.84,
-      "tarih": "2026-12-09"
+      "fiyat": 41.8,
+      "tarih": "2026-12-10"
     },
     "TTRAK": {
-      "fiyat": 307.5,
-      "tarih": "2026-12-09"
+      "fiyat": 304.5,
+      "tarih": "2026-12-10"
     },
     "TUKAS": {
       "fiyat": 1.83,
-      "tarih": "2026-12-09"
+      "tarih": "2026-12-10"
     },
     "TUPRS": {
-      "fiyat": 338.25,
-      "tarih": "2026-12-09"
+      "fiyat": 332.25,
+      "tarih": "2026-12-10"
     },
     "TURSG": {
-      "fiyat": 2.67,
-      "tarih": "2026-12-09"
+      "fiyat": 2.78,
+      "tarih": "2026-12-10"
     },
     "ULKER": {
-      "fiyat": 60.6,
-      "tarih": "2026-12-09"
+      "fiyat": 60.8,
+      "tarih": "2026-12-10"
     },
     "VAKBN": {
-      "fiyat": 28.64,
-      "tarih": "2026-12-09"
+      "fiyat": 28.72,
+      "tarih": "2026-12-10"
     },
     "VESTL": {
-      "fiyat": 11.68,
-      "tarih": "2026-12-09"
+      "fiyat": 11.88,
+      "tarih": "2026-12-10"
     },
     "YEOTK": {
-      "fiyat": 23.9,
-      "tarih": "2026-12-09"
+      "fiyat": 23.84,
+      "tarih": "2026-12-10"
     },
     "YKBNK": {
-      "fiyat": 31.6,
-      "tarih": "2026-12-09"
+      "fiyat": 31.5,
+      "tarih": "2026-12-10"
     },
     "ZOREN": {
-      "fiyat": 1.15,
-      "tarih": "2026-12-09"
+      "fiyat": 1.14,
+      "tarih": "2026-12-10"
     }
   }
 }
