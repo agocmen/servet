@@ -1,13 +1,13 @@
 {
   "kaynak": "TCMB",
   "tur": "doviz_alis",
-  "tarih": "2026-12-21",
+  "tarih": "2026-12-22",
   "USD": {
-    "alis": 51.3481,
-    "satis": 51.4406
+    "alis": 51.3744,
+    "satis": 51.467
   },
   "EUR": {
-    "alis": 54.901,
-    "satis": 54.9999
+    "alis": 54.9634,
+    "satis": 55.0624
   }
 }
